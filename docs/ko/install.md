@@ -63,11 +63,11 @@ yhfolio와 전용 로그인 창을 닫은 뒤 아래 폴더에서 **`yhfolio` �
    yhfolio --version
    ```
 
-`yhfolio 0.1.0`이 나오면 됩니다. 윈도우에서는 Visual C++ 런타임을 따로 설치할 필요가 없습니다. 리눅스에서의 실행은 확인하지 않았습니다. [소스 빌드 방법](commands.md#소스에서-빌드하기)
+`yhfolio 0.1.0`이 나오면 됩니다. 윈도우에서는 Visual C++ 런타임을 따로 설치할 필요가 없습니다. 리눅스에서는 시험을 통과하고 실행도 되지만 로그인은 아직 확인하지 않았습니다. [소스 빌드 방법](commands.md#소스에서-빌드하기)
 
 ## 한 줄 설치
 
-패키지 등록 뒤에는 [uv](https://docs.astral.sh/uv/)가 있으면 `uv tool install yhfolio`, Rust가 있으면 `cargo install yhfolio --locked` 중 하나를 쓰세요. 아직 해당 저장소에 없다면 위 압축 파일을 쓰거나, 소스 폴더에서 `cargo install --path . --locked`를 실행하세요. 설치 뒤 새 터미널에서 `yhfolio --version`으로 확인합니다.
+[uv](https://docs.astral.sh/uv/)가 있으면 `uv tool install yhfolio`, Rust가 있으면 `cargo install yhfolio --locked` 중 하나를 쓰세요. 소스 폴더에서는 `cargo install --path . --locked`를 실행하세요. 설치 뒤 새 터미널에서 `yhfolio --version`으로 확인합니다.
 
 ## 메뉴로 돌아가기
 

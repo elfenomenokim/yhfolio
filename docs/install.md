@@ -63,11 +63,11 @@ From the extracted folder you can use `.\yhfolio.exe` in PowerShell or `./yhfoli
    yhfolio --version
    ```
 
-The version should read `yhfolio 0.1.0`. Windows does not need a separate Visual C++ runtime. Linux is unverified. See [Build from source](commands.md#build-from-source).
+The version should read `yhfolio 0.1.0`. Windows does not need a separate Visual C++ runtime. On Linux the tests pass and the program starts; signing in has not been tried there. See [Build from source](commands.md#build-from-source).
 
 ## One-line install
 
-Once the packages are published, use `uv tool install yhfolio` with [uv](https://docs.astral.sh/uv/) or `cargo install yhfolio --locked` with Rust. If the package isn't listed yet, use the archive above or run `cargo install --path . --locked` from the source folder. In a new terminal, check `yhfolio --version`.
+Use `uv tool install yhfolio` with [uv](https://docs.astral.sh/uv/), or `cargo install yhfolio --locked` with Rust. From the source folder, run `cargo install --path . --locked`. In a new terminal, check `yhfolio --version`.
 
 ## Back in the menu
 

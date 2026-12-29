@@ -10,7 +10,7 @@
 
 [English](https://github.com/elfenomenokim/yhfolio/blob/main/README.md) · 윈도우와 맥 · [처음 써 보기](#처음-써-보기) · [명령어](#명령어로-쓰기)
 
-[![MIT](https://img.shields.io/badge/license-MIT-06765b)](https://github.com/elfenomenokim/yhfolio/blob/main/LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/yhfolio?color=06765b)](https://pypi.org/project/yhfolio/) [![crates.io](https://img.shields.io/crates/v/yhfolio?color=06765b)](https://crates.io/crates/yhfolio) [![MIT](https://img.shields.io/badge/license-MIT-06765b)](https://github.com/elfenomenokim/yhfolio/blob/main/LICENSE)
 
 </div>
 

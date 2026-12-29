@@ -10,7 +10,7 @@ Type one trade or import many from a CSV. yhfolio skips entries already in Yahoo
 
 [한국어](https://github.com/elfenomenokim/yhfolio/blob/main/README.ko.md) · Windows and macOS · [First use](#first-use) · [Commands](#command-line)
 
-[![MIT](https://img.shields.io/badge/license-MIT-06765b)](https://github.com/elfenomenokim/yhfolio/blob/main/LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/yhfolio?color=06765b)](https://pypi.org/project/yhfolio/) [![crates.io](https://img.shields.io/crates/v/yhfolio?color=06765b)](https://crates.io/crates/yhfolio) [![MIT](https://img.shields.io/badge/license-MIT-06765b)](https://github.com/elfenomenokim/yhfolio/blob/main/LICENSE)
 
 </div>
 
