@@ -1,0 +1,31 @@
+$ yhfolio order-portfolios p_68 p_41
+exit 0
+--- stdout
+now      p_41 p_57 p_68
+would be p_68 p_41 p_57
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio order-portfolios p_68 p_41 --apply
+exit 0
+--- stdout
+now      p_41 p_57 p_68
+set      p_68 p_41 p_57
+read back: ordered
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+PUT /v6/finance/portfolio/reorder?action=reorder&userId=sample-user&crumb=sample-crumb {"portfolioOrder":"p_68,p_41,p_57"}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio list
+exit 0
+--- stdout
+p_68  TEST practice  0 symbols  cash 0 USD
+p_41  Orchard  3 symbols  cash 62.75 USD
+p_57  Empty  0 symbols  cash null KRW
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

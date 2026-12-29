@@ -1,0 +1,40 @@
+$ yhfolio views
+exit 0
+--- stdout
+default  Summary  price,change
+view_1  Mine  shares,value
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio set-view Wide price,shares
+exit 0
+--- stdout
+would be Wide  price,shares
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio set-view Wide price,shares --id view_1
+exit 0
+--- stdout
+now      view_1  Mine  shares,value
+would be Wide  price,shares
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio delete-view view_1
+exit 0
+--- stdout
+would delete view_1  Mine  shares,value
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio delete-view default
+exit 1
+--- stdout
+--- stderr
+yhfolio: only views made by hand can be deleted
+--- requests

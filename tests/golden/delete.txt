@@ -1,0 +1,59 @@
+$ yhfolio delete p_41 t2
+exit 0
+--- stdout
+would delete 20261201  BUY  FERN  7.0  9.75  -  t2␠␠
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio delete p_41 c2
+exit 0
+--- stdout
+would delete 20260601  FEE  -  2.0  -  -  c2  a note
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio delete p_41 nope
+exit 1
+--- stdout
+--- stderr
+yhfolio: no such transaction; review the current entries
+Run yhfolio and choose Review for the current list of entries.
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio delete p_41 t2 --apply
+exit 0
+--- stdout
+delete 20261201  BUY  FERN  7.0  9.75  -  t2␠␠
+read back: gone
+Yahoo cash after saving: 129.32 USD
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+DELETE /ws/portfolio-api/v1/portfolio/transaction?pfId=p_41&positionId=pos_1&id=t2&crumb=sample-crumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio delete p_41 c2 --apply
+exit 0
+--- stdout
+delete 20260601  FEE  -  2.0  -  -  c2  a note
+read back: gone
+Yahoo cash after saving: 131.32 USD
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+DELETE /ws/portfolio-api/v1/portfolio/transaction?pfId=p_41&id=c2&crumb=sample-crumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

@@ -1,0 +1,45 @@
+[package]
+name = "yhfolio"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+description = "Unofficial Yahoo Finance portfolio CLI and Rust library for trade entry, CSV imports and broker reconciliation."
+repository = "https://github.com/elfenomenokim/yhfolio"
+readme = "README.md"
+keywords = ["yahoo-finance", "portfolio", "trades", "csv", "cli"]
+categories = ["command-line-utilities", "finance"]
+include = [
+    "/src/**", "/tests/**", "/examples/**", "/.cargo/config.toml", "/Cargo.toml", "/Cargo.lock",
+    "/README.md", "/README.ko.md", "/LICENSE", "/CHANGELOG.md", "/AGENTS.md",
+    "/config.example.json", "/docs/commands.md", "/docs/install.md", "/docs/ko/*.md",
+    "/docs/logo.svg", "/docs/demo/*.gif",
+]
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chrono-tz = "0.10" # Exchange time zones on Windows as well as macOS.
+clap = { version = "4", features = ["derive"] }
+# 3.5 pulls in Apple bindings whose published crates omit their full licence notices.
+ctrlc = "=3.4.7"
+encoding_rs = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rust_decimal = { version = "1", default-features = false, features = ["std"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+# Already built for ureq. The window test's local sign-in page must speak TLS: Chrome never
+# loads a yahoo.com name over plain HTTP, even one that resolves to this computer.
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.31", features = ["poll", "term", "signal"] } # Real PTY for guided-entry tests.
+
+[profile.release]
+strip = true

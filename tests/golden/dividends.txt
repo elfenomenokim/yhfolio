@@ -1,0 +1,33 @@
+$ yhfolio dividends p_41
+exit 0
+--- stdout
+20260923  FERN  shares 18  per_share 0.4  gross 7.20
+20261201  MOSS  shares 6  per_share 0.31  gross 1.86
+20261223  FERN  shares 25  per_share 0.24  gross 6.00
+total gross 15.06
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/OLD?period1=_&period2=_&interval=1d&events=div,splits
+$ yhfolio dividends p_57
+exit 0
+--- stdout
+no dividends
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_57&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio dividends p_41
+exit 0
+--- stdout
+20260923  FERN  shares 18  per_share 0.4  gross 7.20
+20261201  MOSS  shares 6  per_share 0.31  gross 1.86
+20261223  FERN  shares 25  per_share 0.24  gross 6.00
+total gross 15.06
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US

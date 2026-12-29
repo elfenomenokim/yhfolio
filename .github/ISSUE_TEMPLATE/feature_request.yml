@@ -1,0 +1,27 @@
+name: Feature request
+description: Something yhfolio does not do today.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the workflow with made-up data. Do not include a real export.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What do you do now?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part does this touch?
+      options:
+        - Import and preview
+        - Compare with a broker
+        - Sign-in
+        - Commands and output
+        - Installation
+    validations:
+      required: true

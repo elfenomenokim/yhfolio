@@ -1,0 +1,17 @@
+{
+  "name": "yhfolio",
+  "sentence": "Add the trades you haven't recorded in Yahoo Finance. No broker connection needed.",
+  "tag": "RUST · PORTFOLIO CLI",
+  "terminal": [
+    "1. Add trades",
+    "Portfolio number or name: 2",
+    "Quantity (e.g. 0.5): 1",
+    "Unit price (KRW): 60,000",
+    "Confirmed in Yahoo: 1 entry saved."
+  ],
+  "flow": [
+    "Choose your Yahoo portfolio",
+    "Preview the missing trade",
+    "Check what Yahoo saved"
+  ]
+}

@@ -1,0 +1,7 @@
+$ yhfolio list
+exit 1
+--- stdout
+--- stderr
+yhfolio: GET answered HTTP 500: refused
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

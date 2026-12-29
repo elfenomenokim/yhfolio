@@ -1,0 +1,75 @@
+$ yhfolio edit p_41 t1 --price 9.625
+exit 0
+--- stdout
+now     20260102  BUY  FERN  18.0  8.5  0.03  t1␠␠
+would be 20260102  BUY  FERN  18.0  9.625  0.03  t1␠␠
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio edit p_41 c2 --quantity 2300 --note big
+exit 0
+--- stdout
+now     20260601  FEE  -  2.0  -  -  c2  a note
+would be 20260601  FEE  -  2300.0  -  -  c2  big
+--- stderr
+warning: dated cash falls below zero on 4 date(s) from 20260601 on (first: 20260601 -2180.98, lowest: 20261201 -2241.25)
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/OLD?period1=_&period2=_&interval=1d&events=div,splits
+$ yhfolio edit p_41 t1 --quantity 0
+exit 1
+--- stdout
+--- stderr
+yhfolio: bad trade: Trade { kind: "BUY", symbol: "FERN", date: "20260102", quantity: 0.0, price: 8.5, commission: Some(0.03), note: "" }
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio edit p_41 nope --price 1
+exit 1
+--- stdout
+--- stderr
+yhfolio: no such transaction; review the current entries
+Run yhfolio and choose Review for the current list of entries.
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio edit p_41 t1 --price 9.625 --apply
+exit 0
+--- stdout
+now     20260102  BUY  FERN  18.0  8.5  0.03  t1␠␠
+change  20260102  BUY  FERN  18.0  9.625  0.03  t1␠␠
+read back: changed
+Yahoo cash after saving: 42.50 USD
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+PUT /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","id":"t1","positionId":"pos_1","type":"BUY","date":"20260102","quantity":18.0,"pricePerShare":9.625,"commission":0.03,"comment":""}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio edit p_41 c2 --type INCOME --apply
+exit 0
+--- stdout
+now     20260601  FEE  -  2.0  -  -  c2  a note
+change  20260601  INCOME  -  2.0  -  -  c2  a note
+read back: changed
+Yahoo cash after saving: 46.50 USD
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+PUT /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","id":"c2","date":"20260601","type":"INCOME","quantity":2.0,"comment":"a note","currency":"USD"}}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

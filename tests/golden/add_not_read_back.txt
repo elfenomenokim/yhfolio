@@ -1,0 +1,41 @@
+$ yhfolio add differs.json --apply
+exit 1
+--- stdout
+Portfolio: p_41 ("Orchard")
+Entering:
+2026-12-28 (Mon)  BUY 3 FERN (Fern Example) at 9.50 USD, fee 0.03 USD (estimated)
+Current Yahoo cash: 62.75 USD. Trades change cash.
+--- stderr
+Entries sent: 1. Confirmed in Yahoo: 0. Check the portfolio before retrying. Repeating the same import skips existing entries.
+yhfolio: could not confirm one new trade; check the portfolio
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","positionId":"pos_1","type":"BUY","date":"20261228","quantity":3.0,"pricePerShare":9.5,"comment":"","commission":0.03}}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio add withdraw.json --apply
+exit 1
+--- stdout
+Portfolio: p_41 ("Orchard")
+Entering:
+2026-12-22 (Tue)  WITHDRAWAL 3,100.00 USD
+Current Yahoo cash: 62.75 USD. Trades change cash.
+--- stderr
+warning: dated cash falls below zero on 2 date(s) from 20261222 on (first: 20261222 -3043.25, lowest: 20261222 -3043.25)
+Entries sent: 1. Confirmed in Yahoo: 0. Check the portfolio before retrying. Repeating the same import skips existing entries.
+yhfolio: a cash entry was not read back; check the portfolio
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/OLD?period1=_&period2=_&interval=1d&events=div,splits
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","date":"20261222","type":"WITHDRAWAL","quantity":3100.0,"comment":"","currency":"USD"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

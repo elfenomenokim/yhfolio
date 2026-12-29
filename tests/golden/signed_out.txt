@@ -1,0 +1,7 @@
+$ yhfolio list
+exit 1
+--- stdout
+--- stderr
+yhfolio: Yahoo no longer accepts this session: sign in with Chrome, then run login
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

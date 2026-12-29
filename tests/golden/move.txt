@@ -1,0 +1,28 @@
+$ yhfolio move p_41 p_57 MOSS
+exit 0
+--- stdout
+would move ["MOSS"] with 1 trades from "Orchard" to "Empty"
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio move p_41 p_57 MOSS --apply
+exit 0
+--- stdout
+move ["MOSS"] with 1 trades from "Orchard" to "Empty"
+read back: moved
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v1/test/getcrumb
+POST /ws/portfolio-api/v1/portfolio/position/move?crumb=sample-crumb {"fromPfId":"p_41","toPfId":"p_57","symbols":["MOSS"]}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_57&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio move p_41 p_57 MOSS
+exit 1
+--- stdout
+--- stderr
+yhfolio: p_41 has no MOSS
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

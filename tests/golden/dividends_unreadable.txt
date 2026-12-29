@@ -1,0 +1,59 @@
+$ yhfolio dividends p_41
+exit 0
+--- stdout
+20260923  FERN  shares 18  per_share 0.4  gross 7.20
+20261223  FERN  shares 25  per_share 0.24  gross 6.00
+total gross 13.20
+--- stderr
+warning: could not read dividends for MOSS: GET answered HTTP 404: no such symbol
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/OLD?period1=_&period2=_&interval=1d&events=div,splits
+$ yhfolio check p_41 --broker b.json --adjust
+exit 0
+--- stdout
+portfolio p_41 "Orchard"  dividend_tax_since 20260901  rate 0.15
+share differences: none
+held in Yahoo, not in the broker file (add them, with 0 if sold):
+  MOSS: Yahoo 6
+dividends since 20260901:
+  20260923  FERN  shares 18  per_share 0.4  gross 7.20  tax 1.08  entered
+  20261223  FERN  shares 25  per_share 0.24  gross 6.00  tax 0.90  missing
+missing tax entries: 1 (total 0.90)
+  would enter 20261223 FEE 0.90 USD  원천징수 FERN 20261223
+unpaid dividends: 1 (gross 6.00, tax 0.90, net 5.10)
+  20261223  FERN  gross 6.00  tax 0.90  net 5.10
+cash: Yahoo 62.75 - missing tax 0.90 - unpaid net 5.10 - broker 43.24 = remainder 13.51
+would enter <today> FEE 13.51 USD  잔액 조정
+--- stderr
+warning: could not read dividends for MOSS: GET answered HTTP 404: no such symbol
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+$ yhfolio check p_41 --broker b.json --adjust --apply
+exit 1
+--- stdout
+portfolio p_41 "Orchard"  dividend_tax_since 20260901  rate 0.15
+share differences: none
+held in Yahoo, not in the broker file (add them, with 0 if sold):
+  MOSS: Yahoo 6
+dividends since 20260901:
+  20260923  FERN  shares 18  per_share 0.4  gross 7.20  tax 1.08  entered
+  20261223  FERN  shares 25  per_share 0.24  gross 6.00  tax 0.90  missing
+missing tax entries: 1 (total 0.90)
+  enter 20261223 FEE 0.90 USD  원천징수 FERN 20261223
+unpaid dividends: 1 (gross 6.00, tax 0.90, net 5.10)
+  20261223  FERN  gross 6.00  tax 0.90  net 5.10
+cash: Yahoo 62.75 - missing tax 0.90 - unpaid net 5.10 - broker 43.24 = remainder 13.51
+enter <today> FEE 13.51 USD  잔액 조정
+--- stderr
+warning: could not read dividends for MOSS: GET answered HTTP 404: no such symbol
+yhfolio: refusing --adjust --apply because some dividends could not be read or matched
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits

@@ -1,0 +1,22 @@
+$ yhfolio add withdraw.json --apply
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Entering:
+2026-12-22 (Tue)  WITHDRAWAL 3,100.00 USD
+Current Yahoo cash: 62.75 USD. Trades change cash.
+Confirmed in Yahoo: 1 entry saved.
+Yahoo cash after saving: -3,037.25 USD
+--- stderr
+warning: dated cash falls below zero on 2 date(s) from 20261222 on (first: 20261222 -3043.25, lowest: 20261222 -3043.25)
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/OLD?period1=_&period2=_&interval=1d&events=div,splits
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","date":"20261222","type":"WITHDRAWAL","quantity":3100.0,"comment":"","currency":"USD"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

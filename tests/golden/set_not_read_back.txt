@@ -1,0 +1,12 @@
+$ yhfolio set p_41 --name Main --apply
+exit 1
+--- stdout
+now "Orchard" cash performance "AUTO" in total true
+read back: "Orchard" cash performance "AUTO" in total true
+--- stderr
+yhfolio: the settings were not read back
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+PUT /v6/finance/portfolio/update?action=update&formatted=true&pfId=p_41&userId=sample-user&crumb=sample-crumb {"operations":[{"operation":"portfolio_update","pfName":"Main"}],"parameters":{"fullResponse":true,"pfId":"p_41","userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

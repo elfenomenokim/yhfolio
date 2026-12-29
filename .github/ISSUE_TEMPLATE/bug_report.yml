@@ -1,0 +1,40 @@
+name: Bug report
+description: A command did not behave as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach real trades, exports, portfolio IDs, saved cookies or browser data.
+        For a security issue use the private form in SECURITY.md.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Show the command and output with invented data and paths.
+      placeholder: |
+        $ yhfolio add trades.csv --portfolio p_41
+        portfolio p_41 "Orchard"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of yhfolio --version, or the commit you built.
+      placeholder: yhfolio 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: System
+      placeholder: Windows 11 x64
+    validations:
+      required: true

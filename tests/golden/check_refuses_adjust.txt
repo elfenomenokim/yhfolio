@@ -1,0 +1,24 @@
+$ yhfolio check p_41 --broker odd.json --adjust --apply
+exit 1
+--- stdout
+portfolio p_41 "Orchard"  dividend_tax_since 20260901  rate 0.15
+share differences:
+  FERN: Yahoo 25, broker 22 (diff 3)
+dividends since 20260901:
+  20260923  FERN  shares 18  per_share 0.4  gross 7.20  tax 1.08  entered
+  20261201  MOSS  shares 6  per_share 0.31  gross 1.86  tax 0.28  missing
+  20261223  FERN  shares 25  per_share 0.24  gross 6.00  tax 0.90  missing
+missing tax entries: 2 (total 1.18)
+  enter 20261201 FEE 0.28 USD  원천징수 MOSS 20261201
+  enter 20261223 FEE 0.90 USD  원천징수 FERN 20261223
+unpaid dividends: 0 (gross 0.00, tax 0.00, net 0.00)
+cash: Yahoo 62.75 - missing tax 1.18 - unpaid net 0.00 - broker 730.00 = remainder -668.43
+enter <today> INCOME 668.43 USD  잔액 조정
+--- stderr
+warning: unpaid dividend XYZ 20261201 not found in chart dividends
+yhfolio: refusing --adjust --apply because some dividends could not be read or matched
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits

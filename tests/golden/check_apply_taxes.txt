@@ -1,0 +1,52 @@
+$ yhfolio check p_41 --broker b.json --apply
+exit 0
+--- stdout
+portfolio p_41 "Orchard"  dividend_tax_since 20260901  rate 0.15
+share differences: none
+held in Yahoo, not in the broker file (add them, with 0 if sold):
+  MOSS: Yahoo 6
+dividends since 20260901:
+  20260923  FERN  shares 18  per_share 0.4  gross 7.20  tax 1.08  entered
+  20261201  MOSS  shares 6  per_share 0.31  gross 1.86  tax 0.28  missing
+  20261223  FERN  shares 25  per_share 0.24  gross 6.00  tax 0.90  missing
+missing tax entries: 2 (total 1.18)
+  enter 20261201 FEE 0.28 USD  원천징수 MOSS 20261201
+  enter 20261223 FEE 0.90 USD  원천징수 FERN 20261223
+unpaid dividends: 1 (gross 6.00, tax 0.90, net 5.10)
+  20261223  FERN  gross 6.00  tax 0.90  net 5.10
+cash: Yahoo 62.75 - missing tax 1.18 - unpaid net 5.10 - broker 43.24 = remainder 13.23
+read back: entered 2 cash row(s)
+Yahoo cash after saving: 61.57 USD
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v1/test/getcrumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","date":"20261201","type":"FEE","quantity":0.28,"comment":"원천징수 MOSS 20261201","currency":"USD"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","date":"20261223","type":"FEE","quantity":0.9,"comment":"원천징수 FERN 20261223","currency":"USD"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio check p_41 --broker b.json --apply
+exit 0
+--- stdout
+portfolio p_41 "Orchard"  dividend_tax_since 20260901  rate 0.15
+share differences: none
+held in Yahoo, not in the broker file (add them, with 0 if sold):
+  MOSS: Yahoo 6
+dividends since 20260901:
+  20260923  FERN  shares 18  per_share 0.4  gross 7.20  tax 1.08  entered
+  20261201  MOSS  shares 6  per_share 0.31  gross 1.86  tax 0.28  entered
+  20261223  FERN  shares 25  per_share 0.24  gross 6.00  tax 0.90  entered
+missing tax entries: 0 (total 0.00)
+unpaid dividends: 1 (gross 6.00, tax 0.90, net 5.10)
+  20261223  FERN  gross 6.00  tax 0.90  net 5.10
+cash: Yahoo 61.57 - missing tax 0.00 - unpaid net 5.10 - broker 43.24 = remainder 13.23
+nothing to enter
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US

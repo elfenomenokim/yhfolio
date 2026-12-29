@@ -1,0 +1,43 @@
+$ yhfolio create Orchard
+exit 1
+--- stdout
+--- stderr
+yhfolio: Orchard exists already
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio create Fresh --currency KRW
+exit 0
+--- stdout
+would create Fresh (KRW) · Trades change cash.
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio create Fresh --currency KRW --apply
+exit 0
+--- stdout
+create Fresh (KRW) · Trades change cash.
+created p_n1
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+POST /v6/finance/portfolio/update?method=create&userId=sample-user&crumb=sample-crumb {"operations":[{"baseCurrency":"KRW","cashCurrency":"KRW","defaultPf":false,"operation":"portfolio_update","pfName":"Fresh","pfType":"MANUAL_PORTFOLIO","hasMigratedToNewModel":true,"betaVersion":1,"cashPerformanceSettings":{"mode":"AUTO"},"includeInTotalCalculation":true}],"parameters":{"fullResponse":true,"userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio create-test one
+exit 0
+--- stdout
+would create TEST one (USD) · Trades do not change cash.
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio create-test one --apply
+exit 0
+--- stdout
+create TEST one (USD) · Trades do not change cash.
+created p_n2
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+POST /v6/finance/portfolio/update?method=create&userId=sample-user&crumb=sample-crumb {"operations":[{"baseCurrency":"USD","cashCurrency":"USD","defaultPf":false,"operation":"portfolio_update","pfName":"TEST one","pfType":"MANUAL_PORTFOLIO","hasMigratedToNewModel":true,"betaVersion":1,"cashPerformanceSettings":{"mode":"OFF"},"includeInTotalCalculation":false}],"parameters":{"fullResponse":true,"userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

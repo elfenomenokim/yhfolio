@@ -1,0 +1,5 @@
+target/
+/release/dist/
+/THIRD-PARTY-LICENSES.txt
+!/Cargo.lock
+!/release/Cargo.lock

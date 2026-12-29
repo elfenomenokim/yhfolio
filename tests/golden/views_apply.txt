@@ -1,0 +1,49 @@
+$ yhfolio set-view Wide price,shares --apply
+exit 0
+--- stdout
+set Wide  price,shares
+read back: view_n1  Wide  price,shares
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+POST /v6/finance/portfolio/view?formatted=true&userId=sample-user&viewId=&viewName=Wide&columns=price%2Cshares&sortAscending=&sortColumns=&crumb=sample-crumb
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio set-view Narrow price --id view_1 --apply
+exit 0
+--- stdout
+now      view_1  Mine  shares,value
+set Narrow  price
+read back: view_1  Narrow  price
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+PUT /v6/finance/portfolio/view?formatted=true&userId=sample-user&viewId=view_1&viewName=Narrow&columns=price&sortAscending=&sortColumns=&crumb=sample-crumb
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio delete-view view_1 --apply
+exit 0
+--- stdout
+delete view_1  Narrow  price
+read back: gone
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+DELETE /v6/finance/portfolio/view?formatted=true&userId=sample-user&viewId=view_1&crumb=sample-crumb
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user
+$ yhfolio views
+exit 0
+--- stdout
+default  Summary  price,change
+view_n1  Wide  price,shares
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v6/finance/portfolio/view?formatted=true&userId=sample-user

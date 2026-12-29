@@ -1,0 +1,61 @@
+$ yhfolio add orders.json
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Duplicates skipped in this input: 1 trades, 0 cash entries.
+Preview:
+2026-12-28 (Mon)  SELL 1 MOSS at 12.75 USD, fee 0.02 USD (estimated)
+2026-12-28 (Mon)  BUY 3 FERN (Fern Example) at 9.50 USD, fee 0.03 USD (estimated)
+2026-12-28 (Mon)  BUY 2 NEW at 10.50 USD, fee 0.02 USD, note "first"
+2026-12-21 (Mon)  DEPOSIT 85.00 USD
+Current Yahoo cash: 62.75 USD. Trades change cash.
+FERN: Yahoo 28 after this entry, broker 28
+MOSS: Yahoo 5 after this entry, broker 5
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/NEW?period1=_&period2=_&interval=1d&events=div,splits
+$ yhfolio add orders.json --limit 1
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Duplicates skipped in this input: 1 trades, 0 cash entries.
+Preview:
+2026-12-28 (Mon)  BUY 3 FERN (Fern Example) at 9.50 USD, fee 0.03 USD (estimated)
+Current Yahoo cash: 62.75 USD. Trades change cash.
+FERN: Yahoo 28 after this entry, broker 28
+MOSS: Yahoo 6 after this entry, broker 5  DIFFERENT
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio add withdraw.json
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Preview:
+2026-12-22 (Tue)  WITHDRAWAL 3,100.00 USD
+Current Yahoo cash: 62.75 USD. Trades change cash.
+--- stderr
+warning: dated cash falls below zero on 2 date(s) from 20261222 on (first: 20261222 -3043.25, lowest: 20261222 -3043.25)
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/OLD?period1=_&period2=_&interval=1d&events=div,splits
+$ yhfolio add differs.json
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Preview:
+2026-12-28 (Mon)  BUY 3 FERN (Fern Example) at 9.50 USD, fee 0.03 USD (estimated)
+Current Yahoo cash: 62.75 USD. Trades change cash.
+FERN: Yahoo 28 after this entry, broker 999  DIFFERENT
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US

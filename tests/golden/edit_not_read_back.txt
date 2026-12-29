@@ -1,0 +1,33 @@
+$ yhfolio edit p_41 t1 --price 9.625 --apply
+exit 1
+--- stdout
+now     20260102  BUY  FERN  18.0  8.5  0.03  t1␠␠
+change  20260102  BUY  FERN  18.0  9.625  0.03  t1␠␠
+--- stderr
+Entries sent: 1. Confirmed in Yahoo: 0. Check the portfolio before retrying.
+yhfolio: the change was not read back; check the portfolio
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+PUT /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","id":"t1","positionId":"pos_1","type":"BUY","date":"20260102","quantity":18.0,"pricePerShare":9.625,"commission":0.03,"comment":""}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio delete p_41 t2 --apply
+exit 1
+--- stdout
+delete 20261201  BUY  FERN  7.0  9.75  -  t2␠␠
+--- stderr
+Entries sent: 1. Confirmed in Yahoo: 0. Check the portfolio before retrying.
+yhfolio: the surviving entries did not match the planned deletion; review them before retrying
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+DELETE /ws/portfolio-api/v1/portfolio/transaction?pfId=p_41&positionId=pos_1&id=t2&crumb=sample-crumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US

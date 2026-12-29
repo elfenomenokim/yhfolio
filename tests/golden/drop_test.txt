@@ -1,0 +1,64 @@
+$ yhfolio drop-test p_41
+exit 1
+--- stdout
+--- stderr
+yhfolio: Orchard is not a test portfolio
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio drop-test p_68
+exit 0
+--- stdout
+would drop p_68 TEST practice if empty
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio drop-test p_68 --apply
+exit 1
+--- stdout
+drop p_68 TEST practice if empty
+--- stderr
+yhfolio: The test portfolio changed or is not empty. Nothing was deleted; review it again.
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_68&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio create-test scratch --apply
+exit 0
+--- stdout
+create TEST scratch (USD) · Trades do not change cash.
+created p_n1
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+POST /v6/finance/portfolio/update?method=create&userId=sample-user&crumb=sample-crumb {"operations":[{"baseCurrency":"USD","cashCurrency":"USD","defaultPf":false,"operation":"portfolio_update","pfName":"TEST scratch","pfType":"MANUAL_PORTFOLIO","hasMigratedToNewModel":true,"betaVersion":1,"cashPerformanceSettings":{"mode":"OFF"},"includeInTotalCalculation":false}],"parameters":{"fullResponse":true,"userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio drop-test p_n1
+exit 0
+--- stdout
+would drop p_n1 TEST scratch if empty
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio drop-test p_n1 --apply
+exit 0
+--- stdout
+drop p_n1 TEST scratch if empty
+read back: gone
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_n1&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+DELETE /v6/finance/portfolio?pfId=p_n1&userId=sample-user&crumb=sample-crumb
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio drop-test p_n1
+exit 1
+--- stdout
+--- stderr
+yhfolio: no portfolio p_n1
+Run yhfolio to pick a portfolio by number or name.
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

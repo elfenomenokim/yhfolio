@@ -1,0 +1,162 @@
+$ yhfolio export all.json
+exit 0
+--- stdout
+saved 3 portfolios to all.json
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+--- all.json
+[
+  {
+    "pfId": "p_41",
+    "pfName": "Orchard",
+    "pfType": "MANUAL_PORTFOLIO",
+    "baseCurrency": "USD",
+    "cashPosition": 62.75,
+    "cashPerformanceSettings": {
+      "mode": "AUTO"
+    },
+    "includeInTotalCalculation": true,
+    "positions": [
+      {
+        "posId": "pos_2",
+        "symbol": "MOSS",
+        "sortOrder": 1
+      },
+      {
+        "posId": "pos_1",
+        "symbol": "FERN",
+        "sortOrder": 0
+      },
+      {
+        "posId": "pos_3",
+        "symbol": "OLD",
+        "sortOrder": 2
+      }
+    ],
+    "cashTransactions": {
+      "totalCount": 3,
+      "transactions": [
+        {
+          "id": "c1",
+          "positionId": "cash",
+          "type": "DEPOSIT",
+          "date": "20250101",
+          "quantity": 297.05,
+          "currency": "USD",
+          "comment": ""
+        },
+        {
+          "id": "c2",
+          "positionId": "cash",
+          "type": "FEE",
+          "date": "20260601",
+          "quantity": 2.0,
+          "currency": "USD",
+          "comment": "a note"
+        },
+        {
+          "id": "c3",
+          "positionId": "cash",
+          "type": "FEE",
+          "date": "20260923",
+          "quantity": 1.08,
+          "currency": "USD",
+          "comment": "원천징수 FERN 20260923"
+        }
+      ]
+    },
+    "trades": [
+      {
+        "id": "t1",
+        "positionId": "pos_1",
+        "symbol": "FERN",
+        "type": "BUY",
+        "date": "20260102",
+        "quantity": 18.0,
+        "pricePerShare": 8.5,
+        "comment": "",
+        "commission": 0.03
+      },
+      {
+        "id": "t2",
+        "positionId": "pos_1",
+        "symbol": "FERN",
+        "type": "BUY",
+        "date": "20261201",
+        "quantity": 7.0,
+        "pricePerShare": 9.75,
+        "comment": ""
+      },
+      {
+        "id": "t3",
+        "positionId": "pos_2",
+        "symbol": "MOSS",
+        "type": "BUY",
+        "date": "20260105",
+        "quantity": 6.0,
+        "pricePerShare": 12.5,
+        "comment": ""
+      },
+      {
+        "id": "t4",
+        "positionId": "pos_3",
+        "symbol": "OLD",
+        "type": "BUY",
+        "date": "20250102",
+        "quantity": 10.0,
+        "pricePerShare": 20.0,
+        "comment": ""
+      },
+      {
+        "id": "t5",
+        "positionId": "pos_3",
+        "symbol": "OLD",
+        "type": "SELL",
+        "date": "20250602",
+        "quantity": 10.0,
+        "pricePerShare": 25.0,
+        "comment": ""
+      }
+    ]
+  },
+  {
+    "pfId": "p_57",
+    "pfName": "Empty",
+    "pfType": "MANUAL_PORTFOLIO",
+    "baseCurrency": "KRW",
+    "cashPosition": null,
+    "cashPerformanceSettings": {
+      "mode": "OFF"
+    },
+    "includeInTotalCalculation": true,
+    "positions": []
+  },
+  {
+    "pfId": "p_68",
+    "pfName": "TEST practice",
+    "pfType": "MANUAL_PORTFOLIO",
+    "baseCurrency": "USD",
+    "cashPosition": 0,
+    "cashPerformanceSettings": {
+      "mode": "OFF"
+    },
+    "includeInTotalCalculation": false,
+    "positions": [],
+    "cashTransactions": {
+      "totalCount": 1,
+      "transactions": [
+        {
+          "id": "practice_seed",
+          "positionId": "cash",
+          "type": "DEPOSIT",
+          "date": "20250101",
+          "quantity": 0.0,
+          "currency": "USD",
+          "comment": ""
+        }
+      ]
+    }
+  }
+]

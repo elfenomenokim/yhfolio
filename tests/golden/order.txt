@@ -1,0 +1,27 @@
+$ yhfolio order p_41 MOSS
+exit 0
+--- stdout
+now      FERN MOSS OLD
+would be MOSS FERN OLD
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio order p_41 MOSS --apply
+exit 0
+--- stdout
+now      FERN MOSS OLD
+set      MOSS FERN OLD
+read back: ordered
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+PUT /v6/finance/portfolio/update?action=update&formatted=true&pfId=p_41&userId=sample-user&crumb=sample-crumb {"operations":[{"operation":"position_update","posId":"pos_2","sortOrder":0},{"operation":"position_update","posId":"pos_1","sortOrder":1},{"operation":"position_update","posId":"pos_3","sortOrder":2}],"parameters":{"fullResponse":true,"pfId":"p_41","userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio order p_41 NOPE
+exit 1
+--- stdout
+--- stderr
+yhfolio: NOPE is not in the list or was given twice
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

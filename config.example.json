@@ -1,0 +1,11 @@
+{
+  "profile": "default",
+  "login": "window",
+  "profiles": {
+    "work": { "login": "file", "file": "/path/to/cookies.txt" }
+  },
+  "notes": {
+    "dividend_tax": "Dividend tax {symbol} {ex_date}",
+    "cash_correction": "Cash correction"
+  }
+}

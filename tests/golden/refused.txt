@@ -1,0 +1,15 @@
+$ yhfolio list
+exit 1
+--- stdout
+--- stderr
+yhfolio: Yahoo refused with HTTP 429; stopped and resting 2 minutes
+Wait for the time shown before running another Yahoo command.
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio list
+exit 1
+--- stdout
+--- stderr
+yhfolio: Yahoo refused earlier; resting 2 more minutes
+Wait for the time shown before running another Yahoo command.
+--- requests

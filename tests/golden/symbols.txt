@@ -1,0 +1,59 @@
+$ yhfolio add-symbol p_41 MOSS
+exit 0
+--- stdout
+MOSS is there already
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio add-symbol p_41 SEED
+exit 0
+--- stdout
+would add SEED to "Orchard"
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio add-symbol p_41 SEED --apply
+exit 0
+--- stdout
+read back: added
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /v1/test/getcrumb
+PUT /v6/finance/portfolio/update?action=update&formatted=true&pfId=p_41&userId=sample-user&crumb=sample-crumb {"operations":[{"operation":"position_insert","symbol":"SEED","sortOrder":3}],"parameters":{"fullResponse":true,"pfId":"p_41","userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio remove-symbol p_41 SEED
+exit 0
+--- stdout
+would remove SEED from "Orchard"
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio remove-symbol p_41 SEED --apply
+exit 0
+--- stdout
+read back: removed
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v1/test/getcrumb
+PUT /v6/finance/portfolio/update?action=update&formatted=true&pfId=p_41&userId=sample-user&crumb=sample-crumb {"operations":[{"operation":"position_delete","posId":"pos_n1"}],"parameters":{"fullResponse":true,"pfId":"p_41","userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio remove-symbol p_41 FERN
+exit 1
+--- stdout
+--- stderr
+yhfolio: FERN has 2 trades; delete or move them first
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio remove-symbol p_41 NOPE
+exit 1
+--- stdout
+--- stderr
+yhfolio: no such symbol
+Look up the ticker on Yahoo Finance, including its exchange suffix, then preview again.
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

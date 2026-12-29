@@ -1,0 +1,24 @@
+$ yhfolio add differs.json --apply
+exit 1
+--- stdout
+Portfolio: p_41 ("Orchard")
+Entering:
+2026-12-28 (Mon)  BUY 3 FERN (Fern Example) at 9.50 USD, fee 0.03 USD (estimated)
+Current Yahoo cash: 62.75 USD. Trades change cash.
+Confirmed in Yahoo: 1 entry saved.
+FERN · Fee: 0.03 USD · Note: -
+Yahoo cash after saving: 34.22 USD
+FERN: Yahoo 28, broker 999  DIFFERENT
+--- stderr
+Entries sent: 1. Confirmed in Yahoo: 1. Check the portfolio before retrying. Repeating the same import skips existing entries.
+yhfolio: the shares differ from the broker
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","positionId":"pos_1","type":"BUY","date":"20261228","quantity":3.0,"pricePerShare":9.5,"comment":"","commission":0.03}}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US

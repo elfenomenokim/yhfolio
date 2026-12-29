@@ -1,0 +1,30 @@
+$ yhfolio tx p_41
+exit 0
+--- stdout
+5 entries
+20261201  BUY  FERN  7.0  9.75  -  t2␠␠
+20260105  BUY  MOSS  6.0  12.5  -  t3␠␠
+20260102  BUY  FERN  18.0  8.5  0.03  t1␠␠
+20250602  SELL  OLD  10.0  25.0  -  t5␠␠
+20250102  BUY  OLD  10.0  20.0  -  t4␠␠
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+$ yhfolio tx p_41 --cash
+exit 0
+--- stdout
+3 entries
+20260923  FEE  -  1.08  -  -  c3  원천징수 FERN 20260923
+20260601  FEE  -  2.0  -  -  c2  a note
+20250101  DEPOSIT  -  297.05  -  -  c1␠␠
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio tx p_41 --symbol FERN --limit 1
+exit 0
+--- stdout
+newest 1 of 2 entries (--limit N shows more)
+20261201  BUY  FERN  7.0  9.75  -  t2␠␠
+--- stderr
+--- requests
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US

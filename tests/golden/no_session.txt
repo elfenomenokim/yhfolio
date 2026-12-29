@@ -1,0 +1,6 @@
+$ yhfolio --profile nobody list
+exit 1
+--- stdout
+--- stderr
+yhfolio: no saved session: run yhfolio --profile nobody login
+--- requests

@@ -1,0 +1,70 @@
+$ yhfolio add orders.json --limit 1 --apply
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Duplicates skipped in this input: 1 trades, 0 cash entries.
+Entering:
+2026-12-28 (Mon)  BUY 3 FERN (Fern Example) at 9.50 USD, fee 0.03 USD (estimated)
+Current Yahoo cash: 62.75 USD. Trades change cash.
+Confirmed in Yahoo: 1 entry saved.
+FERN · Fee: 0.03 USD · Note: -
+Yahoo cash after saving: 34.22 USD
+FERN: Yahoo 28, broker 28
+MOSS: Yahoo 6, broker 5  DIFFERENT
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/NEW?period1=_&period2=_&interval=1d&events=div,splits
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","positionId":"pos_1","type":"BUY","date":"20261228","quantity":3.0,"pricePerShare":9.5,"comment":"","commission":0.03}}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio add orders.json --apply
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Duplicates skipped in this input: 2 trades, 0 cash entries.
+Entering:
+2026-12-28 (Mon)  SELL 1 MOSS at 12.75 USD, fee 0.02 USD (estimated)
+2026-12-28 (Mon)  BUY 2 NEW at 10.50 USD, fee 0.02 USD, note "first"
+2026-12-21 (Mon)  DEPOSIT 85.00 USD
+Current Yahoo cash: 34.22 USD. Trades change cash.
+Confirmed in Yahoo: 3 entries saved.
+NEW · Fee: 0.02 USD · Note: "first"
+MOSS · Fee: 0.02 USD · Note: -
+Yahoo cash after saving: 110.93 USD
+FERN: Yahoo 28, broker 28
+MOSS: Yahoo 5, broker 5
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v1/test/getcrumb
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+PUT /v6/finance/portfolio/update?action=update&formatted=true&pfId=p_41&userId=sample-user&crumb=sample-crumb {"operations":[{"operation":"position_insert","symbol":"NEW","sortOrder":3}],"parameters":{"fullResponse":true,"pfId":"p_41","userId":"sample-user","userIdType":"guid"}}
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","positionId":"pos_n2","type":"BUY","date":"20261228","quantity":2.0,"pricePerShare":10.5,"comment":"first","commission":0.02}}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","positionId":"pos_2","type":"SELL","date":"20261228","quantity":1.0,"pricePerShare":12.75,"comment":"","commission":0.02}}
+POST /ws/portfolio-api/v1/portfolio/transaction?crumb=sample-crumb {"transaction":{"pfId":"p_41","date":"20261221","type":"DEPOSIT","quantity":85.0,"comment":"","currency":"USD"}}
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+$ yhfolio add orders.json --apply
+exit 0
+--- stdout
+Portfolio: p_41 ("Orchard")
+Duplicates skipped in this input: 4 trades, 1 cash entries.
+Current Yahoo cash: 110.93 USD. Trades change cash.
+No changes made.
+FERN: Yahoo 28, broker 28
+MOSS: Yahoo 5, broker 5
+--- stderr
+--- requests
+GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
+GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
