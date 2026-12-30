@@ -704,7 +704,7 @@ pub(crate) fn run(
     let total = |sum, unknown_net, unknown_gross| {
         let covered_capital = capital - unknown_net;
         (covered_capital > 0.0 && (unknown_gross < beta_gross || gross == 0.0))
-            .then(|| sum / covered_capital)
+            .then_some(sum / covered_capital)
     };
     let beta = total(known, unknown_net, unknown);
     let beta_monthly = total(known_monthly, unknown_monthly_net, unknown_monthly);
