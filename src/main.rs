@@ -6,6 +6,7 @@ mod csv;
 mod entry;
 mod home;
 mod interrupt;
+mod mcp;
 mod output;
 
 use clap::{Parser, Subcommand};
@@ -31,6 +32,7 @@ Everyday commands:
   buy, sell           Preview one trade
   check               Compare shares and cash with your broker
   login               Sign in to Yahoo Finance
+  mcp                 Let an AI app such as Claude use yhfolio
 
 More commands:
   list, show, tx, dividends, export
@@ -42,6 +44,18 @@ More commands:
 Options:
 {options}
 ";
+
+const MCP_HELP: &str = "Claude Code:
+  claude mcp add yhfolio -- yhfolio mcp
+
+Codex:
+  codex mcp add yhfolio -- yhfolio mcp
+
+Claude Desktop: Settings > Developer > Edit Config
+  {\"mcpServers\": {\"yhfolio\": {\"command\": \"FULL PATH OF yhfolio\", \"args\": [\"mcp\"]}}}
+
+The AI can read portfolios and preview entries. Add --allow-save after mcp to let it save
+a preview you agreed to.";
 
 #[derive(Parser)]
 #[command(version, about = "Read Yahoo portfolios and enter trades", help_template = ROOT_HELP)]
@@ -105,6 +119,13 @@ enum Job {
         /// Forget the window's earlier sign-in and ask again
         #[arg(long)]
         fresh: bool,
+    },
+    /// Serve these commands to an AI app (Claude, Codex) as an MCP server
+    #[command(after_help = MCP_HELP)]
+    Mcp {
+        /// Also let the AI save entries that were previewed first
+        #[arg(long)]
+        allow_save: bool,
     },
     /// List the portfolios
     List,
@@ -267,6 +288,7 @@ impl Job {
         match self {
             Self::Home => "home",
             Self::Login { .. } => "login",
+            Self::Mcp { .. } => "mcp",
             Self::List => "list",
             Self::Show { .. } => "show",
             Self::Tx { .. } => "tx",
@@ -301,6 +323,7 @@ impl Job {
         match self {
             Self::Home
             | Self::Login { .. }
+            | Self::Mcp { .. }
             | Self::List
             | Self::Show { .. }
             | Self::Tx { .. }
@@ -372,21 +395,27 @@ fn sign_in(
         _ => {}
     }
     let quiet = out.json;
-    let report = yhfolio::login(paths, profile, &source, &mut |note| {
-        if !quiet {
-            match lang {
-                entry::Lang::En => eprintln!("{note}"),
-                entry::Lang::Ko => eprintln!(
-                    "열린 브라우저 창에서 야후에 로그인하세요. 로그인이 끝나면 창을 닫아도 됩니다. 최대 {wait}초 기다립니다."
-                ),
+    let report = yhfolio::login_checked(
+        paths,
+        config,
+        profile,
+        &mut source,
+        stub().as_deref(),
+        &mut |note| {
+            if !quiet {
+                match lang {
+                    entry::Lang::En => eprintln!("{note}"),
+                    entry::Lang::Ko => eprintln!(
+                        "열린 브라우저 창에서 야후에 로그인하세요. 로그인이 끝나면 창을 닫아도 됩니다. 최대 {wait}초 기다립니다."
+                    ),
+                }
             }
-        }
-    })?;
+        },
+    )?;
     match lang {
         entry::Lang::En => say!(
             out,
-            "saved {} cookies of {}",
-            report.cookies,
+            "signed in to Yahoo; saved for the profile {}",
             report.profile
         ),
         entry::Lang::Ko => say!(out, "야후 로그인 상태를 저장했습니다."),
@@ -835,6 +864,9 @@ fn run(
         );
         return Ok(());
     }
+    if let Job::Mcp { allow_save } = job {
+        return mcp::serve(args.profile.clone(), *allow_save);
+    }
     if let Job::Add {
         file: None,
         columns,
@@ -934,7 +966,7 @@ fn run(
             .attach(session);
     }
     match job {
-        Job::Home | Job::Login { .. } | Job::Template { .. } => {}
+        Job::Home | Job::Login { .. } | Job::Mcp { .. } | Job::Template { .. } => {}
         Job::List => {
             let all = entry::portfolios(session)?;
             for p in &all {

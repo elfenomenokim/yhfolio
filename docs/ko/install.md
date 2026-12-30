@@ -8,11 +8,11 @@
 
 대부분의 윈도우 PC는 x64입니다. **설정 → 시스템 → 정보 → 시스템 종류**에 ‘x64 기반 프로세서’가 있는지 확인하세요. ARM 기반 PC는 확인하지 않았습니다.
 
-1. [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래 **Assets**를 펼치세요. `yhfolio-0.1.0-windows-x64.zip`과 `SHA256SUMS.txt`를 같은 폴더에 받으세요. **Source code**는 실행 파일이 아닙니다.
+1. [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래 **Assets**를 펼치세요. `yhfolio-0.2.0-windows-x64.zip`과 `SHA256SUMS.txt`를 같은 폴더에 받으세요. **Source code**는 실행 파일이 아닙니다.
 2. 파일 탐색기에서 두 파일이 있는 폴더를 여세요. 위쪽 주소 표시줄을 클릭하고 `powershell`을 입력한 뒤 Enter를 누르세요. 열린 창에 아래 한 줄을 붙여 넣고 Enter를 누르세요.
 
    ```powershell
-   $f = 'yhfolio-0.1.0-windows-x64.zip'; if ((Get-Content .\SHA256SUMS.txt) -contains "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f") { '같음' } else { '다름' }
+   $f = 'yhfolio-0.2.0-windows-x64.zip'; if ((Get-Content .\SHA256SUMS.txt) -contains "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f") { '같음' } else { '다름' }
    ```
 
 3. `같음`은 받은 파일이 다운로드 페이지에 올라온 파일과 일치한다는 뜻입니다. 안전을 보장하지는 않습니다. **`다름`이나 오류가 나오면 실행하지 마세요.**
@@ -22,11 +22,11 @@
 
 ## 맥에서 파일 확인하고 열기
 
-1. 애플 실리콘과 인텔 모두 [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest)의 **Assets**에서 `yhfolio-0.1.0-macos-universal.tar.gz`와 `SHA256SUMS.txt`를 받으세요. 자동으로 압축이 풀리면 원본 압축 파일도 보관하세요.
+1. 애플 실리콘과 인텔 모두 [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest)의 **Assets**에서 `yhfolio-0.2.0-macos-universal.tar.gz`와 `SHA256SUMS.txt`를 받으세요. 자동으로 압축이 풀리면 원본 압축 파일도 보관하세요.
 2. 터미널에 `cd`와 공백을 입력하고 두 파일이 있는 폴더를 Finder에서 끌어다 놓은 뒤 Enter를 누르세요. 아래 한 줄을 붙여 넣고 Enter를 누르세요.
 
    ```sh
-   shasum -a 256 yhfolio-0.1.0-macos-universal.tar.gz
+   shasum -a 256 yhfolio-0.2.0-macos-universal.tar.gz
    ```
 
 3. 앞쪽 64자가 `SHA256SUMS.txt`의 `macos-universal.tar.gz` 줄 앞에 적힌 값과 같은지 확인하세요. **다르면 실행하지 마세요.**
@@ -63,7 +63,7 @@ yhfolio와 전용 로그인 창을 닫은 뒤 아래 폴더에서 **`yhfolio` �
    yhfolio --version
    ```
 
-`yhfolio 0.1.0`이 나오면 됩니다. 윈도우에서는 Visual C++ 런타임을 따로 설치할 필요가 없습니다. 리눅스에서는 시험을 통과하고 실행도 되지만 로그인은 아직 확인하지 않았습니다. [소스 빌드 방법](commands.md#소스에서-빌드하기)
+`yhfolio 0.2.0`이 나오면 됩니다. 윈도우에서는 Visual C++ 런타임을 따로 설치할 필요가 없습니다. 리눅스에서는 시험을 통과하고 실행도 되지만 로그인은 아직 확인하지 않았습니다. [소스 빌드 방법](commands.md#소스에서-빌드하기)
 
 ## 한 줄 설치
 
@@ -95,7 +95,7 @@ yhfolio와 전용 로그인 창을 닫은 뒤 아래 폴더에서 **`yhfolio` �
 
 [로그인 정보 지우기](#로그인-정보-지우기)
 
-`yhfolio login`을 실행하면 설치된 Chrome, Edge 또는 Chromium으로 로그인 창을 엽니다. 평소 쓰는 브라우저와는 별도로 로그인 상태를 보관합니다. 로그인이 만료됐으면 `yhfolio login --fresh`를 실행하세요. 윈도우에서 명령을 중간에 끊었다면 로그인 창을 직접 닫아 주세요.
+`yhfolio login`을 실행하면 설치된 Chrome, Edge 또는 Chromium으로 로그인 창을 엽니다. 평소 쓰는 브라우저와는 별도로 로그인 상태를 보관합니다. 로그인이 만료됐으면 `yhfolio login`를 실행하세요. 윈도우에서 명령을 중간에 끊었다면 로그인 창을 직접 닫아 주세요.
 
 창에서 로그인할 수 없다면 본인 브라우저에서 쿠키를 Netscape 또는 JSON 형식으로 내보내고 `yhfolio login --with file --file cookies.txt`로 불러오세요. 이미 [OpenCLI](https://github.com/jackwener/opencli)에 연결된 Chrome 프로필이 있다면 `login --with opencli`와 `--profile`에 프로필 별칭을 적는 방법도 있습니다.
 

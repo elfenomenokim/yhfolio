@@ -167,7 +167,10 @@ fn a_cookie_file_is_a_sign_in() {
         stub,
         &["login", "--with", "file", "--file", "cookies.txt"],
     );
-    assert_eq!((code, text.as_str()), (0, "saved 2 cookies of default\n"));
+    assert_eq!(
+        (code, text.as_str()),
+        (0, "signed in to Yahoo; saved for the profile default\n")
+    );
     let saved = session(&home, "default");
     assert_eq!(names(&saved), ["T", "Y"]);
     assert_eq!(saved["method"], "file");
@@ -178,7 +181,10 @@ fn a_cookie_file_is_a_sign_in() {
         &format!("{signed}{}", netscape(&[(".finance.yahoo.com", "PRF")])),
     );
     let (code, text) = cli(&home, stub, &["login"]);
-    assert_eq!((code, text.as_str()), (0, "saved 3 cookies of default\n"));
+    assert_eq!(
+        (code, text.as_str()),
+        (0, "signed in to Yahoo; saved for the profile default\n")
+    );
 
     let export = json!([
         {"name": "T", "value": SECRET, "domain": ".yahoo.com", "path": "/", "expirationDate": 4000000000u64},
@@ -189,7 +195,10 @@ fn a_cookie_file_is_a_sign_in() {
         stub,
         &["--profile", "two", "login", "--file", "export.json"],
     );
-    assert_eq!((code, text.as_str()), (0, "saved 2 cookies of two\n"));
+    assert_eq!(
+        (code, text.as_str()),
+        (0, "signed in to Yahoo; saved for the profile two\n")
+    );
 
     let before = session(&home, "default");
     home.put("old.txt", &signed.replace("4000000000", "1000"));
@@ -239,7 +248,10 @@ fn a_cookie_file_is_a_sign_in() {
         r#"{"profiles": {"set": {"login": "file", "file": "export.json"}}}"#,
     );
     let (code, text) = cli(&home, stub, &["--profile", "set", "login"]);
-    assert_eq!((code, text.as_str()), (0, "saved 2 cookies of set\n"));
+    assert_eq!(
+        (code, text.as_str()),
+        (0, "signed in to Yahoo; saved for the profile set\n")
+    );
 
     // What to do when Yahoo ends the session depends on how it was taken.
     let ended = Stub::start(Faults {
@@ -558,6 +570,28 @@ fn the_window_signs_in_without_a_port_and_reads_afterwards() {
     assert_eq!(starts(&home, "browser").len(), 3);
     assert_eq!(asked_since(mark, "/nothing"), 0);
 
+    // Unless Yahoo ended it: then the window opens after all.
+    let config = yhfolio::Config::default();
+    let checked = |status: Option<u16>, page: &str| {
+        let yahoo = Stub::start(Faults {
+            status,
+            ..Faults::default()
+        });
+        let mut notes = Vec::new();
+        let report = yhfolio::login_checked(
+            &paths,
+            &config,
+            "default",
+            &mut window(page, 90, false),
+            Some(&yahoo.url),
+            &mut |note| notes.push(note.to_owned()),
+        );
+        assert_eq!(report.unwrap().cookies, 2);
+        shown(&notes)
+    };
+    assert!(!checked(None, "/nothing"));
+    assert!(checked(Some(401), "/signs-in"));
+
     // --fresh forgets it; nobody signs in before the time is up.
     let late = login(&paths, "default", &window("/nothing", 5, true), &mut |_| {}).unwrap_err();
     assert!(
@@ -654,7 +688,10 @@ fn the_command_signs_in_and_ctrl_c_closes_the_window() {
         text.contains("sign in to Yahoo in the browser window"),
         "{text}"
     );
-    assert!(text.contains("saved 2 cookies of default\n"), "{text}");
+    assert!(
+        text.contains("signed in to Yahoo; saved for the profile default\n"),
+        "{text}"
+    );
     let first = &starts(&home, "signs-in")[0];
     assert!(
         first.last().unwrap().starts_with(

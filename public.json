@@ -7,6 +7,7 @@
     "trades",
     "csv",
     "cli",
+    "mcp",
     "rust"
   ],
   "files": [
@@ -65,6 +66,7 @@
     "src/lib.rs",
     "src/login.rs",
     "src/main.rs",
+    "src/mcp.rs",
     "src/output.rs",
     "src/plan.rs",
     "src/session.rs",
@@ -112,6 +114,7 @@
     "tests/golden/views_apply.txt",
     "tests/json.rs",
     "tests/login.rs",
+    "tests/mcp.rs",
     "tests/mutation_review.rs",
     "tests/support/cases.rs",
     "tests/support/mod.rs",

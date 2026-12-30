@@ -1,7 +1,8 @@
 //! Signing in: three sources of cookies, one saved session file. No cookie is ever printed or
 //! put into an error.
 use crate::{
-    Config, Error, LoginFailure, Method, Paths, Result, Window, client::now_ms, save_private,
+    Config, Error, LoginFailure, Method, Paths, Result, Session, Window, client::now_ms,
+    save_private,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -123,6 +124,35 @@ pub fn login(
         method: source.method(),
         cookies: count,
     })
+}
+
+/// Like [`login`], for a sign-in window that may not be needed: cookies kept from an earlier window
+/// are only good while Yahoo accepts them. When it does not, the window opens after all.
+pub fn login_checked(
+    paths: &Paths,
+    config: &Config,
+    profile: &str,
+    source: &mut CookieSource,
+    stub: Option<&str>,
+    progress: &mut dyn FnMut(&str),
+) -> Result<LoginReport> {
+    let mut shown = false;
+    let report = login(paths, profile, source, &mut |note| {
+        shown = true;
+        progress(note);
+    })?;
+    let CookieSource::Window(window) = source else {
+        return Ok(report);
+    };
+    if shown {
+        return Ok(report);
+    }
+    let asked = Session::open_at(paths, config, profile, stub).and_then(|mut s| s.portfolios());
+    if !matches!(asked, Err(Error::SignedOut(_))) {
+        return Ok(report);
+    }
+    window.fresh = true;
+    login(paths, profile, source, progress)
 }
 
 /// The method of the profile's last sign-in, with the export it read for `file`.

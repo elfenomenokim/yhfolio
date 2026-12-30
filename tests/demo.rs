@@ -79,7 +79,10 @@ fn readme_first_use() {
         println!("$ yhfolio {}\n{text}", args.join(" "));
         text
     };
-    assert_eq!(run(&["--version"]).trim(), "yhfolio 0.1.0");
+    assert_eq!(
+        run(&["--version"]).trim(),
+        concat!("yhfolio ", env!("CARGO_PKG_VERSION"))
+    );
     assert!(run(&["help", "add"]).contains("--columns"));
     run(&["login", "--with", "file", "--file", "cookies.txt"]);
     assert!(run(&["list"]).contains("p_41  Orchard"));

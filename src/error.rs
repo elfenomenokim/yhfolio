@@ -79,6 +79,9 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cancelled => f.write_str("Nothing was saved."),
+            Self::NoSession(profile) if profile == "default" => {
+                f.write_str("not signed in to Yahoo yet: run yhfolio login")
+            }
             Self::NoSession(profile) => {
                 write!(f, "no saved session: run yhfolio --profile {profile} login")
             }

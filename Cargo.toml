@@ -1,13 +1,13 @@
 [package]
 name = "yhfolio"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 description = "Unofficial Yahoo Finance portfolio CLI and Rust library for trade entry, CSV imports and broker reconciliation."
 repository = "https://github.com/elfenomenokim/yhfolio"
 readme = "README.md"
-keywords = ["yahoo-finance", "portfolio", "trades", "csv", "cli"]
+keywords = ["yahoo-finance", "portfolio", "trades", "mcp", "cli"]
 categories = ["command-line-utilities", "finance"]
 include = [
     "/src/**", "/tests/**", "/examples/**", "/.cargo/config.toml", "/Cargo.toml", "/Cargo.lock",
@@ -31,6 +31,8 @@ encoding_rs = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 rust_decimal = { version = "1", default-features = false, features = ["std"] }
+rmcp = { version = "3.12", default-features = false, features = ["macros", "server", "transport-io"] }
+tokio = { version = "1", default-features = false, features = ["process", "rt", "sync", "time"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]

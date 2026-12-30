@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 (2026-12-30)
+
+### Added
+
+- `yhfolio mcp`: Claude, Codex and other AI apps can read portfolios, preview trades and compare with a broker. Saving needs `--allow-save` and an earlier preview.
+- Portfolios and holdings carry Yahoo’s value now, gain today and in total, and weight in `--json`.
+
+### Fixed
+
+- `yhfolio login` opens the window again when Yahoo no longer accepts the sign-in it kept, instead of reporting success.
+- Sign-in messages say what happened and which command to run.
+
 ## 0.1.0 (2026-12-30)
 
 ### Added

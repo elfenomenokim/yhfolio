@@ -37,7 +37,9 @@ pub use config::{Config, Method, Notes, ProfileConfig};
 pub use dividends::Dividend;
 pub use error::{Error, LoginFailure, Result};
 pub use files::{Paths, check_profile_name, save_private};
-pub use login::{CookieSource, LoginReport, OpenCli, cookie_source, login, saved_method};
+pub use login::{
+    CookieSource, LoginReport, OpenCli, cookie_source, login, login_checked, saved_method,
+};
 pub use plan::{
     Broker, Cash, CheckReport, Orders, ShareCount, ShareDiff, TaxedDividend, Trade, UnpaidCheck,
     UnpaidDividend, day,
@@ -45,5 +47,5 @@ pub use plan::{
 pub use session::{
     Balance, Check, Dividends, Holdings, Plan, Quote, Session, WriteProgress, WriteProgressSnapshot,
 };
-pub use types::{Portfolio, Position, Transaction, View};
+pub use types::{Portfolio, Position, Transaction, View, Worth};
 pub use window::{DEFAULT_WAIT_SECONDS, Window, find_browser};

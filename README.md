@@ -4,11 +4,11 @@
 
 # yhfolio
 
-**Add the trades you haven't recorded in Yahoo Finance.<br>No broker connection needed.**
+**Let your AI keep your stock portfolio.**
 
-Type one trade or import many from a CSV. yhfolio skips entries already in Yahoo.
+"How much did all my accounts make today?" "Add the fills in this screenshot." Say it to Claude or Codex, and yhfolio reads and records your Yahoo Finance portfolios. No broker connection needed. It also works without an AI.
 
-[한국어](https://github.com/elfenomenokim/yhfolio/blob/main/README.ko.md) · Windows and macOS · [First use](#first-use) · [Commands](#command-line)
+[한국어](https://github.com/elfenomenokim/yhfolio/blob/main/README.ko.md) · Windows and macOS · [First use](#first-use) · [Use with AI](#let-an-ai-do-it) · [Commands](#command-line)
 
 [![PyPI](https://img.shields.io/pypi/v/yhfolio?color=06765b)](https://pypi.org/project/yhfolio/) [![crates.io](https://img.shields.io/crates/v/yhfolio?color=06765b)](https://crates.io/crates/yhfolio) [![MIT](https://img.shields.io/badge/license-MIT-06765b)](https://github.com/elfenomenokim/yhfolio/blob/main/LICENSE)
 
@@ -21,19 +21,41 @@ Type one trade or import many from a CSV. yhfolio skips entries already in Yahoo
   </picture>
 </p>
 
+## Let an AI do it
+
+Connect it once, then just say:
+
+> How much did all my accounts make today?
+
+> (with a screenshot of your fills) Add these to my Yahoo portfolio.
+
+Values, gains, weights and past dividends are Yahoo’s figures. With several brokers, keep one Yahoo portfolio per account and see them together.
+
+The AI reads the trades and shows you yhfolio's preview. Trades already in Yahoo are skipped, and **it saves after you say yes.** An AI can misread a number, so check each quantity and price.
+
+- **Claude Code:** `claude mcp add yhfolio -- yhfolio mcp --allow-save`
+- **Codex:** `codex mcp add yhfolio -- yhfolio mcp --allow-save`
+- **Claude Desktop:** open **Settings → Developer → Edit Config**, add this and restart the app. `command` is the full path of the program you downloaded. Write each `\` of a Windows path twice.
+
+  ```json
+  {"mcpServers": {"yhfolio": {"command": "C:\\yhfolio\\yhfolio.exe", "args": ["mcp", "--allow-save"]}}}
+  ```
+
+Without `--allow-save` the AI can only read and preview. You sign in yourself in the window yhfolio opens, so the AI never gets your password. The portfolios and trades it reads are sent to the AI service you use.
+
 ## First use
 
 **On Windows, start with a double-click.** You don't need to type commands. You'll need your Yahoo account and Chrome, Edge or Chromium.
 
 ### 1. Open the program
 
-On the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest), click **Assets** if the list is collapsed. Download `yhfolio-0.1.0-windows-x64.zip`. Most Windows PCs use x64. Skip the **Source code** links. [Check the download or understand a security prompt](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md)
+On the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest), click **Assets** if the list is collapsed. Download `yhfolio-0.2.0-windows-x64.zip`. Most Windows PCs use x64. Skip the **Source code** links. [Check the download or understand a security prompt](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md)
 
 Right-click the ZIP and choose **Extract All**. In the extracted folder, double-click `yhfolio.exe`. If you see just `yhfolio`, look for the file with type **Application**. At each question, type your answer and press Enter.
 
 **On a Mac, only these two steps differ:**
 
-1. Get `yhfolio-0.1.0-macos-universal.tar.gz` from the same page. [Check the file](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md#check-and-open-the-mac-download) and unpack it.
+1. Get `yhfolio-0.2.0-macos-universal.tar.gz` from the same page. [Check the file](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md#check-and-open-the-mac-download) and unpack it.
 2. In Terminal, type `cd` and a space. Drag in the extracted folder, press Return, type `./yhfolio` and press Return.
 
 ### 2. Sign in to Yahoo

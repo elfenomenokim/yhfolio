@@ -130,6 +130,20 @@ MOSS,6,
 - 중단되거나 실패하면 `data.progress.attempted`는 보낸 건수, `confirmed`는 다시 읽어 확인한 건수입니다. 같은 파일을 다시 넣으면 기존 내역을 건너뛰지만 먼저 실제 포트폴리오를 확인하세요.
 - `yahoo_changed`는 변경이 없으면 `false`, 변경을 확인하면 `true`, 보냈지만 확인하지 못했으면 `"unknown"`입니다. `"unknown"`이거나 다시 읽는 데 실패했다면 새로 시도하기 전에 내역을 보세요. 종료 코드가 0이 아니어도 일부 저장됐을 수 있습니다.
 
+## MCP 서버
+
+`yhfolio mcp`는 표준 입출력으로 AI 앱과 연결합니다. 다른 로그인을 쓰려면 `yhfolio --profile 이름 mcp`로 실행하세요.
+
+| 도구 | 하는 일 |
+|---|---|
+| `yahoo_sign_in` | 프로필에 정해진 방식으로 로그인합니다. 보통은 사용자가 로그인할 창을 엽니다 |
+| `yahoo_portfolios`, `yahoo_holdings`, `yahoo_transactions`, `yahoo_dividends` | 평가액, 손익, 거래와 배당 조회 |
+| `yahoo_compare` | 증권사의 수량, 현금과 비교 |
+| `yahoo_preview`, `yahoo_preview_csv` | 빠진 거래를 찾아 미리 보기. 저장하지 않습니다 |
+| `yahoo_save` | `preview_id`로 미리보기 하나를 저장. `--allow-save`일 때만 보입니다 |
+
+미리보기 하나는 한 번만 저장합니다. 저장이 오래 걸리면 뒤에서 계속하고, 같은 `preview_id`로 결과를 다시 물을 수 있습니다. 수정, 삭제와 세금 기록은 명령어로 하세요.
+
 ## 소스에서 빌드하기
 
 Rust 1.89 이상과 TLS 의존성을 빌드할 C 도구가 필요합니다. 소스 폴더에서 `cargo build --release --locked`를 실행하세요. `target/release`를 PATH에 추가하거나 실행 파일을 평소 명령어를 두는 폴더로 복사하세요.

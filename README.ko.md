@@ -4,11 +4,11 @@
 
 # yhfolio
 
-**야후 파이낸스에 아직 안 적은 매매만 추가하세요.<br>증권사 계좌는 연결하지 않습니다.**
+**주식 포트폴리오, 이제 AI한테 맡기세요.**
 
-한 건은 직접 입력하고 여러 건은 CSV로 불러오세요. 야후에 이미 있는 내역은 건너뜁니다.
+"오늘 내 계좌 전부 얼마 벌었어?" "이 체결 캡처 넣어 줘." Claude나 Codex에게 말하면 yhfolio가 야후 파이낸스 포트폴리오를 읽고 적습니다. 증권사 계좌는 연결하지 않고, AI 없이 직접 써도 됩니다.
 
-[English](https://github.com/elfenomenokim/yhfolio/blob/main/README.md) · 윈도우와 맥 · [처음 써 보기](#처음-써-보기) · [명령어](#명령어로-쓰기)
+[English](https://github.com/elfenomenokim/yhfolio/blob/main/README.md) · 윈도우와 맥 · [처음 써 보기](#처음-써-보기) · [AI에게 맡기기](#ai에게-맡기기) · [명령어](#명령어로-쓰기)
 
 [![PyPI](https://img.shields.io/pypi/v/yhfolio?color=06765b)](https://pypi.org/project/yhfolio/) [![crates.io](https://img.shields.io/crates/v/yhfolio?color=06765b)](https://crates.io/crates/yhfolio) [![MIT](https://img.shields.io/badge/license-MIT-06765b)](https://github.com/elfenomenokim/yhfolio/blob/main/LICENSE)
 
@@ -21,19 +21,41 @@
   </picture>
 </p>
 
+## AI에게 맡기기
+
+한 번 연결해 두면 이렇게 말하면 됩니다.
+
+> 내 계좌 전부 오늘 얼마 벌었어?
+
+> (증권사 체결 화면을 캡처해 붙이고) 이거 야후 포트폴리오에 넣어 줘.
+
+평가액, 오늘 손익, 비중과 지난 배당은 야후가 계산한 값입니다. 증권사가 여러 곳이면 야후에 계좌별로 포트폴리오를 만들어 한 번에 보세요.
+
+AI가 화면에서 읽은 거래를 yhfolio로 미리 보여 줍니다. 야후에 이미 있는 거래는 건너뛰고, **"저장해"라고 답한 뒤에 저장합니다.** 숫자를 잘못 읽을 수 있으니 수량과 단가는 직접 확인하세요.
+
+- **Claude Code:** `claude mcp add yhfolio -- yhfolio mcp --allow-save`
+- **Codex:** `codex mcp add yhfolio -- yhfolio mcp --allow-save`
+- **Claude 데스크톱 앱:** **설정 → 개발자 → 구성 편집**에서 연 파일에 아래 내용을 넣고 앱을 다시 켜세요. `command`에는 받은 실행 파일의 전체 경로를 적습니다. 윈도우 경로의 `\`는 `\\`로 두 번 씁니다.
+
+  ```json
+  {"mcpServers": {"yhfolio": {"command": "C:\\yhfolio\\yhfolio.exe", "args": ["mcp", "--allow-save"]}}}
+  ```
+
+`--allow-save`를 빼면 AI는 조회와 미리보기만 합니다. 로그인은 yhfolio가 여는 창에서 직접 하므로 비밀번호는 AI에 전달되지 않습니다. 조회한 포트폴리오와 거래 내역은 쓰는 AI 서비스로 전송됩니다.
+
 ## 처음 써 보기
 
 **윈도우에서는 더블 클릭으로 시작합니다.** 명령어를 외울 필요가 없습니다. 야후 계정과 Chrome, Edge, Chromium 중 하나만 준비하세요.
 
 ### 1. 파일 열기
 
-[다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래에서 **Assets**가 접혀 있으면 눌러 펼치세요. 대부분의 윈도우 PC는 x64입니다. **Source code**가 아니라 `yhfolio-0.1.0-windows-x64.zip`을 받으세요. [파일 확인 방법과 보안 경고 안내](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md)
+[다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래에서 **Assets**가 접혀 있으면 눌러 펼치세요. 대부분의 윈도우 PC는 x64입니다. **Source code**가 아니라 `yhfolio-0.2.0-windows-x64.zip`을 받으세요. [파일 확인 방법과 보안 경고 안내](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md)
 
 ZIP 파일을 오른쪽 클릭해 **모두 압축 풀기**를 누르세요. 풀린 폴더 안에서 `yhfolio.exe`를 더블 클릭하세요. 이름이 `yhfolio`로만 보이면 유형이 **응용 프로그램**인 파일을 여세요. 질문이 나오면 답을 입력하고 Enter를 누르세요.
 
 **맥이라면 이 두 줄만 다릅니다.**
 
-1. 같은 페이지에서 `yhfolio-0.1.0-macos-universal.tar.gz`를 받아 [확인](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md#맥에서-파일-확인하고-열기)한 뒤 압축을 푸세요.
+1. 같은 페이지에서 `yhfolio-0.2.0-macos-universal.tar.gz`를 받아 [확인](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md#맥에서-파일-확인하고-열기)한 뒤 압축을 푸세요.
 2. 터미널에 `cd`와 공백을 입력하고 풀린 폴더를 끌어다 놓은 뒤 Enter를 누르세요. `./yhfolio`를 입력하고 Enter를 누르세요.
 
 ### 2. 야후에 로그인하기

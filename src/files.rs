@@ -30,7 +30,7 @@ impl Paths {
     }
 
     /// The state folder, created and readable by its owner only.
-    pub(crate) fn state(&self) -> Result<&Path> {
+    pub fn state(&self) -> Result<&Path> {
         private_dir(&self.state_dir)?;
         Ok(&self.state_dir)
     }

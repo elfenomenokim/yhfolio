@@ -108,6 +108,20 @@ Pass `--json` for one stdout document describing the command result, even on an 
 - `data` is specific to the command. `add` puts its plan in `data.plan`; a confirmed `--apply` also returns `data.read_back`. `data.plan.cash_after` stays `null` because a plan cannot predict cash. On an interrupted or failed write, `data.progress.attempted` counts entries sent and `confirmed` counts only entries verified by reading them back. Check the actual portfolio before repeating an import. Existing rows are skipped.
 - `yahoo_changed` is `false`, `true`, or `"unknown"` when a change was sent and not confirmed. Read the portfolio before a new attempt if it's `"unknown"` or there is a read-back error. Don't treat every nonzero exit as proof that nothing happened.
 
+## MCP server
+
+`yhfolio mcp` serves AI apps over stdin and stdout; `yhfolio --profile NAME mcp` uses another saved sign-in.
+
+| Tool | What it does |
+|---|---|
+| `yahoo_sign_in` | Signs in the way the profile last did, normally in a window for the person |
+| `yahoo_portfolios`, `yahoo_holdings`, `yahoo_transactions`, `yahoo_dividends` | Read values, gains, trades and dividends |
+| `yahoo_compare` | Compares shares and cash with the broker's |
+| `yahoo_preview`, `yahoo_preview_csv` | Work out the missing entries; nothing is saved |
+| `yahoo_save` | Saves one preview by its `preview_id`; listed only with `--allow-save` |
+
+A preview is saved at most once. A save that takes long goes on by itself, and the same `preview_id` returns its result. Edits, deletions and tax entries stay on the command line.
+
 ## Build from source
 
 Use Rust 1.89 or newer and native C build tools for the TLS dependency. From the source folder, run `cargo build --release --locked`. The binary is in `target/release`; add that directory to your PATH or copy the program to the folder you already use for command-line tools.
