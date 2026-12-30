@@ -63,6 +63,24 @@ Enter prices in the listing unit shown by Yahoo, not the portfolio's base curren
 
 The tool checks only the symbols you enter or select for correction and reuses recent quotes. Dash-only and empty notes look the same without changing the saved note. Fees can be recorded per trade or as separate `FEE` entries.
 
+## Portfolio risk and target shares
+
+```sh
+yhfolio risk p_41 p_57 --drop 10
+yhfolio risk --all --benchmark '^KS11' --capital 5000000 --include-macro
+yhfolio rebalance p_41 --target FERN=20 MOSS=10
+yhfolio rebalance p_41 --target FERN=20 --fractional --json
+yhfolio rebalance p_41 --exposure --target FERN2=40
+```
+
+- **Risk.** With no IDs, use the investment portfolios counted in Yahoo's account total; `--all` also includes those set aside, but never watchlists. The first selected portfolio's currency is the reporting currency. The report shows dated Yahoo currency rates used to combine positions and cash. Returns use the currency of the holding or its reference, without exchange-rate moves. The default benchmark follows the market the stocks track, not their listing exchange: a majority of stock value in Korean underlyings selects `^KS11`; a majority in US underlyings selects `^GSPC`, also the fallback for no majority. The report says why. `--benchmark` can replace it. See [verified Korean-listed fund references](korean-fund-references.md), including funds that track US indexes.
+- **Beta.** The main figure uses two years of weekly adjusted returns on common dates; the second uses five years of monthly adjusted returns. A setting or a confirmed fund multiple takes precedence over that fund's own history. Short histories are estimates: blend the available history with an explicit or sector proxy, or use the proxy alone below 20 returns. Without a usable beta the row says `unknown`; the report shows coverage and does not assign missing holdings zero. Cash has zero beta and remains in the weight basis even if negative. Use `--capital` to replace value plus cash. The drop is a multiplication on covered positions, not a forecast.
+- **Non-stock investments.** Bonds, commodities, currencies, volatility products and crypto are separated from stock beta and the drop by default. Their value still counts in the weight basis. Shares of miners, energy companies and publicly listed crypto businesses are still stocks. Add `--include-macro` to also estimate beta and the drop for these other investments. The report keeps intentional exclusions separate from missing betas.
+- **Target shares.** `FERN=20` targets that exact ticker at 20% of value plus cash (or `--capital`), whether or not it is already held. Use `--exposure` only to count the fund's multiple: a 2× fund at a 20% value weight gives 40% exposure. For an underlying held through several instruments, exposure mode lists the held tickers and asks you to choose; it never picks another fund to buy. The first line names the basis and each trade gives the quote time and market state. Rebalance reuses quotes for less than one minute and risk for less than 15 minutes; the last trade itself can be older if the market is closed. Unmentioned positions are unchanged. Trades are rounded to whole shares unless you pass `--fractional`. Cash left is before fees. Nothing is written to Yahoo or sent to a broker.
+- **Optional settings.** Add a `symbols` object to `~/.config/yhfolio/config.json`, for example `{"symbols":{"FERN2":{"multiple":2,"underlying":"FERN","kind":"stock"},"MOSS":{"beta":0.9,"proxy":"FERN"}}}`. `kind` may be `stock` or `macro`; all keys are optional. The tool uses dated Yahoo chart prices, applies no cookie to public market-data requests, and keeps the historical charts in the private state folder through the UTC day. `yahoo_risk` and `yahoo_rebalance` expose the same read-only calculations through MCP.
+- **Confirm fund details.** Risk asks about at most three holdings, and only if a supported alternative could change account beta by at least 0.05. If the name and price history agree, the report suggests a reference for you to confirm; it does not claim to know the official index. A short price history is marked as an estimate, not a question. Try `--assume '001999.KS=SOXX'` for one risk or rebalance run. Other forms: `--assume 'FERN2=FERN*2'`, `--assume FERN=macro`, `--assume FERN=beta:1.1`. Repeat the flag to combine fields. The report uses your answer even if returns disagree and notes any clear disagreement.
+- **Remember locally.** `yhfolio symbol set 001999.KS --underlying SOXX` saves only the supplied fields. Use `yhfolio symbol list` to see them and `yhfolio symbol remove 001999.KS` to forget that entry. The MCP tools accept `assume: {"001999.KS":{"underlying":"SOXX"}}` for one call; `yahoo_remember_fund` saves the answer only in the local config, not Yahoo.
+
 ## Compare with your broker
 
 Choose **Compare with your broker** from the menu or run `yhfolio check` in a terminal. It asks for the broker's share count for each current Yahoo holding. It only asks for cash when Yahoo returns a cash balance, and uses the portfolio's cash currency. A currency ticker such as `USD=X` is a holding, not a cash balance. The comparison itself does not fetch dividends, apply a tax rate, convert currency or write anything to Yahoo. Correct share counts first. If only cash differs, check fees, tax, settlement dates and dividend payouts. The menu then offers one entry dated today, with the note `Cash adjustment` or `잔액 조정`. Press Enter to decline. Only a yes records it and checks the entry and balance in Yahoo.
@@ -84,6 +102,30 @@ Only use this if you want to account for dividend withholding. Configure the por
 
 The detailed result lists share differences, missing withholding and a cash remainder. With `--apply` it enters missing taxes. With both `--adjust` and `--apply`, it can also enter a cash correction. Compare with what your broker actually withheld and investigate the remainder before applying. The tool refuses an adjustment if it cannot read or match a dividend.
 
+## Portfolio returns
+
+```sh
+yhfolio returns p_41
+yhfolio returns p_41 --year 2025 --json
+```
+
+- Counts recorded purchases, sales, trade commissions and dividends, ending with the value of the remaining shares. It shows the money-weighted annual return (XIRR) since the first trade for spans of a year or longer. For shorter spans and calendar-year rows, it shows the return for the period.
+- The index comparison puts the same contributions and withdrawals into an index fund: the S&P 500 with dividends (SPY, in the portfolio's currency), or KODEX 200 when more than half of the money put into stocks tracks the Korean market. A Korean-listed S&P 500 fund counts as US. `--benchmark SYMBOL` chooses another. A second figure including idle cash is available when Yahoo tracks cash, trades move the balance and recorded deposits cover the purchases.
+- Dividends count before tax on the ex-date. `INCOME` cash entries are not counted. Where the trade prices show that old rows are on their original share basis, the report adjusts them for splits and notes it. Ratios that do not look like a share split, such as a spin-off or a 5% stock dividend, are named and not applied. At a year boundary, a delisted holding with no Yahoo prices uses its nearest recorded trade price within 60 days; the report names the trade. Without a usable price, the affected period has no figure.
+
+## Korean capital-gains tax estimate
+
+```sh
+yhfolio tax p_41 p_57 --country kr --year 2025
+yhfolio tax p_41 --country kr --year 2025 --other-gain -400000
+```
+
+- For Korean-resident individuals who are not large shareholders. Estimates tax on a year's net gains from foreign-listed shares, with one ₩2,500,000 deduction for the person and a combined 22% on the taxable amount. Include every account, or enter the aggregate additional gain/loss in won with `--other-gain`. Not advice or a filing.
+- Uses the settlement year in Korea, so a sale near year-end can count in the next year. Yahoo's prior daily close substitutes for the official base exchange rate. The calendar knows January 1 but does not model other Korean holidays.
+- Shows first-in-first-out and moving-average results when they differ; check which method your broker uses. Crypto-assets are left out. Gains on exchange-traded notes (ETNs) are counted and named, because they may be taxed as dividend income; the same can hold for a fund that is not a company-type fund, so ask your broker. Shares received as a gift are treated as ordinary purchases. Domestic listings, costs other than trade commissions, RIA or other reliefs, foreign tax and dividends are not included.
+
+`risk`, `rebalance`, `returns`, `tax` and `dividends` share the day's Yahoo charts. A history request starts six years back, or earlier when the report needs an older recorded trade. Holdings excluded from beta are priced without requesting beta history. Human-readable returns and tax tables use the existing language choice (`YHFOLIO_LANG=en` or `ko` overrides it); JSON fields stay the same.
+
 ## Advanced commands
 
 `show` gives shares and cash. `yhfolio tx 1` lists trades. For cash entry IDs use `yhfolio tx 1 --cash --limit 100` (replace 1 with your portfolio number or ID). The ID is just before the note; in `--json` it is `data.entries[].id`. Menu **2** lists both trades and cash entries for correction or deletion. The script-oriented `edit` and `delete` take an entry ID. `export` saves every portfolio and all entries to a private JSON file. Keep it out of issue reports and Git. Use `create-test` when trying changes away from your main portfolios. `drop-test` removes only empty portfolios with the test prefix. Even a cash row with a zero balance prevents removal. If only a listed symbol remains, preview `yhfolio remove-symbol PORTFOLIO_ID SYMBOL`, then add `--apply` if correct. Check the displayed portfolio before deleting it.
@@ -98,7 +140,7 @@ Settings are optional for a basic import and live in `~/.config/yhfolio/` (`%USE
 {"default":{"p_41":{"buy_rate":"0","sell_rate":"0","sell_tax_rate":"0","dividend_tax_rate":"0.12","dividend_tax_since":"20261220"}}}
 ```
 
-`check` recognizes earlier tax entries by note, date and type. Changing `notes.dividend_tax` can make entries recorded under the previous wording appear missing. The runtime state folder, `~/.local/state/yhfolio/`, also stores request pacing and a six-hour cache for dividend answers.
+`check` recognizes earlier tax entries by note, date and type. Changing `notes.dividend_tax` can make entries recorded under the previous wording appear missing. The runtime state folder, `~/.local/state/yhfolio/`, also stores request pacing and the daily public chart cache used for dividends.
 
 ## JSON output
 
@@ -116,6 +158,9 @@ Pass `--json` for one stdout document describing the command result, even on an 
 |---|---|
 | `yahoo_sign_in` | Signs in the way the profile last did, normally in a window for the person |
 | `yahoo_portfolios`, `yahoo_holdings`, `yahoo_transactions`, `yahoo_dividends` | Read values, gains, trades and dividends |
+| `yahoo_risk`, `yahoo_rebalance` | Benchmark sensitivity and hypothetical target shares; rebalance uses value weights unless `exposure` is true |
+| `yahoo_remember_fund` | Remember the supplied fund details in the local config only; does not require `--allow-save` |
+| `yahoo_returns`, `yahoo_tax` | Returns beside an index and a Korean tax estimate |
 | `yahoo_compare` | Compares shares and cash with the broker's |
 | `yahoo_preview`, `yahoo_preview_csv` | Work out the missing entries; nothing is saved |
 | `yahoo_save` | Saves one preview by its `preview_id`; listed only with `--allow-save` |

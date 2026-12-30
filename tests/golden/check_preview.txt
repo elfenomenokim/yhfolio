@@ -19,8 +19,8 @@ cash: Yahoo 62.75 - missing tax 1.18 - unpaid net 5.10 - broker 43.24 = remainde
 --- requests
 GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
 GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
-GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
-GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits&includeAdjustedClose=true
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits&includeAdjustedClose=true
 $ yhfolio check p_41 --broker b.json --adjust
 exit 0
 --- stdout

@@ -22,15 +22,84 @@ use std::{
     time::Duration,
 };
 use tokio::sync::watch;
-use yhfolio::{Cash, Paths, Trade, save_private};
+use yhfolio::{Assumptions, Cash, FundAssumption, Paths, Trade, save_private};
 
 /// AI apps give up on a call after about a minute. Longer work goes on and is asked for again.
 const ANSWER_WITHIN: Duration = Duration::from_secs(45);
 
 #[derive(Deserialize, schemars::JsonSchema)]
+struct OfReturns {
+    /// Portfolio ID from yahoo_portfolios.
+    portfolio: String,
+    /// Only this calendar year.
+    year: Option<i32>,
+    /// Yahoo symbol to compare with; omit to choose by what most of the money put in tracks.
+    benchmark: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct OfTax {
+    /// IDs of every account of this person which holds foreign shares.
+    portfolios: Vec<String>,
+    /// The person's tax country, as they said it. Only kr (Korea) has an estimate.
+    country: String,
+    /// The calendar year the sales settled.
+    year: i32,
+    /// Gain (negative for a loss) in won from accounts that are not in Yahoo.
+    other_gain: Option<i64>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
 struct OfPortfolio {
     /// Portfolio id from yahoo_portfolios.
     portfolio: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct Risk {
+    /// Portfolio IDs from yahoo_portfolios. Omit to use those counted in the account total.
+    #[serde(default)]
+    portfolios: Vec<String>,
+    /// Include every investment portfolio, not just those counted in the account total.
+    #[serde(default)]
+    all: bool,
+    /// Yahoo index symbol; omit to choose by the market most of the stocks track.
+    benchmark: Option<String>,
+    /// Use this amount instead of the current value plus cash, in the answer's currency.
+    capital: Option<f64>,
+    /// Benchmark drop in percent, e.g. 10. Default: 10.
+    drop: Option<f64>,
+    /// Include non-stock investments in beta; default false.
+    #[serde(default)]
+    include_macro: bool,
+    /// One-call fund details supplied by the person, keyed by Yahoo ticker. Not saved.
+    assume: Option<Assumptions>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct Rebalance {
+    /// Portfolio id from yahoo_portfolios.
+    portfolio: String,
+    /// Desired value weight as a percent by ticker; e.g. {"FERN": 20}. If exposure is true, the percentages account for fund multiples.
+    targets: BTreeMap<String, f64>,
+    /// Use exposure instead of value weight only when the person asks for exposure or leverage.
+    #[serde(default)]
+    exposure: bool,
+    /// Use this amount instead of the current value plus cash, in the portfolio's currency.
+    capital: Option<f64>,
+    /// Permit fractional shares. Default: round to whole shares.
+    #[serde(default)]
+    fractional: bool,
+    /// One-call fund details supplied by the person, keyed by Yahoo ticker. Not saved.
+    assume: Option<Assumptions>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct RememberFund {
+    /// Yahoo ticker whose details to remember.
+    symbol: String,
+    #[serde(flatten)]
+    details: FundAssumption,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -432,6 +501,140 @@ impl Bridge {
             }
         }
         result(answer)
+    }
+
+    #[tool(
+        description = "Is my account risky, or what if the market drops? In the person's language, give the main result briefly first, then only the to_confirm questions, one line each (question_ko in Korean). Never ask about estimates alone. On yes, rerun with each accepted proposal as assume[symbol]; say the updated result and offer once to remember. Only on request call yahoo_remember_fund. If they don't know, leave it. Note material estimates, any uncovered value and exclusions; a drop is not a forecast.",
+        annotations(
+            title = "Yahoo portfolio risk",
+            read_only_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn yahoo_risk(&self, Parameters(p): Parameters<Risk>) -> CallToolResult {
+        let mut args = vec!["risk".into()];
+        if p.all {
+            args.push("--all".into());
+        }
+        if p.include_macro {
+            args.push("--include-macro".into());
+        }
+        if let Some(symbol) = p.benchmark {
+            args.push(option("--benchmark", &symbol));
+        }
+        if let Some(capital) = p.capital {
+            args.push(option("--capital", &capital.to_string()));
+        }
+        if let Some(drop) = p.drop {
+            args.push(option("--drop", &drop.to_string()));
+        }
+        if let Some(assume) = p.assume {
+            args.push(option("--assume-json", &json!(assume).to_string()));
+        }
+        args.push("--".into());
+        args.extend(p.portfolios.into_iter().map(OsString::from));
+        result(self.run(args).await)
+    }
+
+    #[tool(
+        description = "How many shares should I buy or sell to make a position 20% of the account? Default to value weight. Set exposure=true only when the person asks for exposure or leverage. Tell the person the target basis, trade amounts and whether cash would go below zero. This never writes to Yahoo or places a broker order.",
+        annotations(
+            title = "Yahoo target shares",
+            read_only_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn yahoo_rebalance(&self, Parameters(p): Parameters<Rebalance>) -> CallToolResult {
+        let mut args = vec!["rebalance".into()];
+        if p.exposure {
+            args.push("--exposure".into());
+        }
+        if p.fractional {
+            args.push("--fractional".into());
+        }
+        if let Some(capital) = p.capital {
+            args.push(option("--capital", &capital.to_string()));
+        }
+        if let Some(assume) = p.assume {
+            args.push(option("--assume-json", &json!(assume).to_string()));
+        }
+        args.extend(
+            p.targets
+                .into_iter()
+                .map(|(symbol, weight)| option("--target", &format!("{symbol}={weight}"))),
+        );
+        args.extend(["--".into(), p.portfolio.into()]);
+        result(self.run(args).await)
+    }
+
+    #[tool(
+        description = "Remember fund details the person explicitly asks to keep for future risk or rebalance reports. Writes only the local config file, not Yahoo. For a single calculation use assume instead.",
+        annotations(
+            title = "Remember fund details locally",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn yahoo_remember_fund(&self, Parameters(p): Parameters<RememberFund>) -> CallToolResult {
+        let mut args = vec!["symbol".into(), "set".into()];
+        if let Some(underlying) = p.details.underlying {
+            args.push(option("--underlying", &underlying));
+        }
+        if let Some(multiple) = p.details.multiple {
+            args.push(option("--multiple", &multiple.to_string()));
+        }
+        if let Some(kind) = p.details.kind {
+            args.push(option("--kind", kind.name()));
+        }
+        if let Some(beta) = p.details.beta {
+            args.push(option("--beta", &beta.to_string()));
+        }
+        args.extend(["--".into(), p.symbol.into()]);
+        result(self.run(args).await)
+    }
+
+    #[tool(
+        description = "What did my portfolio really return? Compares your recorded trades and dividends with putting the same money in an index fund. Reports the money-weighted return and each calendar year; under one year it shows the return for that period. The index follows what most of the money put in tracks; say which one and why. When data is missing it names what is missing. A year marked estimate (JSON field estimate) took a start or end value from a trade price because Yahoo has no history: say it is an estimate.",
+        annotations(
+            title = "Yahoo portfolio returns",
+            read_only_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn yahoo_returns(&self, Parameters(p): Parameters<OfReturns>) -> CallToolResult {
+        let mut args = vec!["returns".into()];
+        if let Some(year) = p.year {
+            args.push(option("--year", &year.to_string()));
+        }
+        if let Some(symbol) = p.benchmark {
+            args.push(option("--benchmark", &symbol));
+        }
+        args.extend(["--".into(), p.portfolio.into()]);
+        result(self.run(args).await)
+    }
+
+    #[tool(
+        description = "Estimate the Korean capital-gains tax on foreign-listed shares sold in one year. Ask the person for their tax country and the accounts to include, never assume them. Explain what's left out and both cost methods if they differ. This is an estimate, not advice or a filing.",
+        annotations(
+            title = "Korean tax estimate",
+            read_only_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn yahoo_tax(&self, Parameters(p): Parameters<OfTax>) -> CallToolResult {
+        let mut args = vec![
+            "tax".into(),
+            option("--country", &p.country),
+            option("--year", &p.year.to_string()),
+        ];
+        if let Some(gain) = p.other_gain {
+            args.push(option("--other-gain", &gain.to_string()));
+        }
+        args.push("--".into());
+        args.extend(p.portfolios.into_iter().map(OsString::from));
+        result(self.run(args).await)
     }
 
     #[tool(

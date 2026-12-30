@@ -1,6 +1,6 @@
 [package]
 name = "yhfolio"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
@@ -10,9 +10,9 @@ readme = "README.md"
 keywords = ["yahoo-finance", "portfolio", "trades", "mcp", "cli"]
 categories = ["command-line-utilities", "finance"]
 include = [
-    "/src/**", "/tests/**", "/examples/**", "/.cargo/config.toml", "/Cargo.toml", "/Cargo.lock",
+    "/src/**", "/data/funds.csv", "/tests/**", "/examples/**", "/.cargo/config.toml", "/Cargo.toml", "/Cargo.lock",
     "/README.md", "/README.ko.md", "/LICENSE", "/CHANGELOG.md", "/AGENTS.md",
-    "/config.example.json", "/docs/commands.md", "/docs/install.md", "/docs/ko/*.md",
+    "/config.example.json", "/docs/commands.md", "/docs/install.md", "/docs/korean-fund-references.md", "/docs/ko/*.md",
     "/docs/logo.svg", "/docs/demo/*.gif",
 ]
 

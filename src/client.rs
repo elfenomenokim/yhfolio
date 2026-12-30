@@ -1,21 +1,24 @@
-//! One signed-in Yahoo session. Every request goes through `send`: one at a time across all runs,
-//! with a gap between them. A refusal stops the run and starts a rest period; nothing is retried.
+//! Signed-in reads and writes keep their serialized pacing. Public market data uses a separate,
+//! bounded read lane. A refusal stops both lanes and starts a rest period; nothing is retried.
 use crate::{Error, Method, Paths, Result, WriteProgress, save_private};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeSet,
     fs::{self, File, OpenOptions},
     path::PathBuf,
     sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicU32, Ordering},
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const HOST: &str = "https://query1.finance.yahoo.com";
 const AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36";
 const READ_GAP_MS: u64 = 1_500;
 const WRITE_GAP_MS: u64 = 4_000;
+const PUBLIC_GAP_MS: u64 = 120;
+const PUBLIC_BATCH: usize = 4;
 /// Rest after the first, second and every later refusal in a row; an accepted answer starts over.
 const REST_S: [u64; 3] = [120, 600, 1_800];
 /// How long a dividend answer is used again.
@@ -37,6 +40,9 @@ pub struct Client {
     host: String,
     read_gap: u64,
     write_gap: u64,
+    public_next: Mutex<Instant>,
+    public_refused: AtomicBool,
+    public_counted: AtomicBool,
     /// Changes handed to the network, whether or not they were answered.
     pub changes_sent: AtomicU32,
     pub write_started: Option<Arc<AtomicBool>>,
@@ -59,7 +65,6 @@ impl Client {
             Some(_) => return Err("only a stub on 127.0.0.1 can stand in for Yahoo".into()),
         };
         let file = paths.session_file(profile)?;
-        let dir = paths.state()?.to_owned();
         let text = fs::read_to_string(file).map_err(|_| Error::NoSession(profile.to_owned()))?;
         let saved: Value = serde_json::from_str(&text)
             .map_err(|_| format!("the saved session of {profile} is damaged: run login again"))?;
@@ -70,6 +75,28 @@ impl Client {
             .filter_map(|c| Some(format!("{}={}", c["name"].as_str()?, c["value"].as_str()?)))
             .collect::<Vec<_>>()
             .join("; ");
+        // What to do about an ended session depends on how it was taken.
+        let signed_out = match saved["method"].as_str().and_then(|m| m.parse().ok()) {
+            Some(Method::Window) => format!("run yhfolio --profile {profile} login --fresh"),
+            Some(Method::File) => "export the cookies again, then run login".to_owned(),
+            Some(Method::Opencli) | None => "sign in with Chrome, then run login".to_owned(),
+        };
+        Self::new(paths, host, cookie, signed_out, base_url.is_none())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn public(paths: &Paths) -> Result<Self> {
+        Self::new(paths, HOST.to_owned(), String::new(), String::new(), true)
+    }
+
+    fn new(
+        paths: &Paths,
+        host: String,
+        cookie: String,
+        signed_out: String,
+        paced: bool,
+    ) -> Result<Self> {
+        let dir = paths.state()?.to_owned();
         let lock = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -82,17 +109,13 @@ impl Client {
             .timeout_global(Some(Duration::from_secs(30)))
             .build()
             .into();
-        // What to do about an ended session depends on how it was taken.
-        let signed_out = match saved["method"].as_str().and_then(|m| m.parse().ok()) {
-            Some(Method::Window) => format!("run yhfolio --profile {profile} login --fresh"),
-            Some(Method::File) => "export the cookies again, then run login".to_owned(),
-            Some(Method::Opencli) | None => "sign in with Chrome, then run login".to_owned(),
-        };
-        let paced = base_url.is_none();
         Ok(Self {
             host,
             read_gap: if paced { READ_GAP_MS } else { 0 },
             write_gap: if paced { WRITE_GAP_MS } else { 0 },
+            public_next: Mutex::new(Instant::now()),
+            public_refused: AtomicBool::new(false),
+            public_counted: AtomicBool::new(false),
             changes_sent: AtomicU32::new(0),
             write_started: None,
             progress: WriteProgress::default(),
@@ -136,20 +159,59 @@ impl Client {
         Ok(())
     }
 
+    fn pace_public(&self) -> Result<()> {
+        let mut next = self
+            .public_next
+            .lock()
+            .map_err(|_| "public request lock failed")?;
+        if let Some(wait) = next.checked_duration_since(Instant::now()) {
+            std::thread::sleep(wait);
+        }
+        if self.public_refused.load(Ordering::SeqCst) {
+            return Err(Error::Resting(
+                "Yahoo just refused a public request; stopped".into(),
+            ));
+        }
+        self.pace_check()?;
+        *next = Instant::now()
+            + Duration::from_millis(if self.read_gap == 0 { 0 } else { PUBLIC_GAP_MS });
+        Ok(())
+    }
+
     fn send(&self, method: &str, path: &str, body: Option<&Value>) -> Result<String> {
-        self.pace(if method == "GET" {
-            self.read_gap
+        self.send_on(method, path, body, false)
+    }
+
+    fn send_on(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+        fast_public: bool,
+    ) -> Result<String> {
+        let public_market = (path.starts_with("/v8/finance/chart/")
+            && path.ends_with("&includeAdjustedClose=true"))
+            || (path.starts_with("/v1/finance/search?")
+                && path.ends_with("&quotesCount=6&newsCount=0"));
+        if fast_public {
+            self.pace_public()?;
         } else {
-            self.write_gap
-        })?;
+            self.pace(if method == "GET" {
+                self.read_gap
+            } else {
+                self.write_gap
+            })?;
+        }
         let mut request = ureq::http::Request::builder()
             .method(method)
             .uri(format!("{}{path}", self.host))
             .header("User-Agent", AGENT)
             .header("Accept", "*/*")
             .header("Origin", "https://finance.yahoo.com")
-            .header("Referer", "https://finance.yahoo.com/portfolios")
-            .header("Cookie", &self.cookie);
+            .header("Referer", "https://finance.yahoo.com/portfolios");
+        if !public_market && !self.cookie.is_empty() {
+            request = request.header("Cookie", &self.cookie);
+        }
         if body.is_some() {
             request = request.header("Content-Type", "application/json");
         }
@@ -187,23 +249,37 @@ impl Client {
                 })
             });
         if matches!(status, 403 | 429 | 503 | 999) {
+            if public_market {
+                self.public_refused.store(true, Ordering::SeqCst);
+            }
+            let _guard = self
+                .public_next
+                .lock()
+                .map_err(|_| "public request lock failed")?;
             let counter = self.dir.join("refusals");
             let earlier = fs::read_to_string(&counter)
                 .ok()
                 .and_then(|t| t.trim().parse::<usize>().ok())
                 .unwrap_or(0);
-            fs::write(&counter, (earlier + 1).to_string())?;
+            let rest_step = if !public_market || !self.public_counted.swap(true, Ordering::SeqCst) {
+                fs::write(&counter, earlier.saturating_add(1).to_string())?;
+                earlier
+            } else {
+                // Already counted this public burst. Still respect a longer Retry-After.
+                earlier.saturating_sub(1)
+            };
             let rest = after
                 .unwrap_or(0)
-                .max(REST_S[earlier.min(REST_S.len() - 1)]);
+                .max(REST_S[rest_step.min(REST_S.len() - 1)]);
             fs::write(
                 self.dir.join("rest_until"),
                 now_ms()
                     .saturating_add(rest.saturating_mul(1000))
+                    .max(self.read_number("rest_until"))
                     .to_string(),
             )?;
             // Seen with the cookies of a profile that Yahoo had signed out.
-            let hint = if status == 403 {
+            let hint = if status == 403 && !public_market {
                 "; if this happens right after a login, sign in to Yahoo again there and repeat the login"
             } else {
                 ""
@@ -213,7 +289,7 @@ impl Client {
                 rest / 60
             )));
         }
-        if status == 401 {
+        if status == 401 && !public_market {
             return Err(Error::SignedOut(format!(
                 "Yahoo no longer accepts this session: {}",
                 self.signed_out
@@ -225,10 +301,23 @@ impl Client {
             .limit(64 << 20)
             .read_to_string()
             .map_err(unanswered)?;
-        let _ = fs::remove_file(self.dir.join("refusals"));
+        {
+            let _guard = self
+                .public_next
+                .lock()
+                .map_err(|_| "public request lock failed")?;
+            if !self.public_refused.load(Ordering::SeqCst) {
+                let _ = fs::remove_file(self.dir.join("refusals"));
+            }
+        }
         if !(200..300).contains(&status) {
-            let short: String = text.chars().take(300).collect();
-            return Err(format!("{method} answered HTTP {status}: {short}").into());
+            // Do not carry Yahoo's response body into warnings, terminal output or MCP.
+            let category = match status {
+                404 => "no such symbol",
+                500 => "refused",
+                _ => "no usable response",
+            };
+            return Err(format!("{method} answered HTTP {status}: {category}").into());
         }
         Ok(text)
     }
@@ -237,12 +326,176 @@ impl Client {
         Ok(serde_json::from_str(&self.send("GET", path, None)?)?)
     }
 
-    pub fn chart(&self, symbol: &str, period1: i64, period2: i64) -> Result<Value> {
-        self.chart_with_age(symbol, period1, period2, CHART_KEPT_MS)
+    fn market_file(&self, symbol: &str, kind: &str) -> PathBuf {
+        let key: String = symbol.bytes().map(|byte| format!("{byte:02x}")).collect();
+        self.dir
+            .join("market-charts")
+            .join(format!("{kind}-{key}.json"))
+    }
+
+    fn market_cached(&self, symbol: &str, kind: &str) -> Option<Value> {
+        let file = self.market_file(symbol, kind);
+        let value = serde_json::from_str::<Value>(&fs::read_to_string(file).ok()?).ok()?;
+        (value["day"] == chrono::Utc::now().date_naive().to_string()).then_some(value)
+    }
+
+    fn market_save(&self, symbol: &str, kind: &str, doc: &Value, from: Option<i64>) -> Result<()> {
+        let file = self.market_file(symbol, kind);
+        crate::files::private_dir(file.parent().ok_or("market cache path")?)?;
+        save_private(
+            &file,
+            &json!({"day":chrono::Utc::now().date_naive().to_string(),"at_ms":now_ms(),"from":from,"doc":doc})
+                .to_string(),
+        )
+    }
+
+    pub(crate) fn history_chart(&self, symbol: &str) -> Result<Value> {
+        self.history_chart_from(symbol, None)
+    }
+
+    /// Six years by default; a report with earlier recorded transactions can extend this once.
+    pub(crate) fn history_chart_from(&self, symbol: &str, earliest: Option<i64>) -> Result<Value> {
+        let today = chrono::Utc::now().date_naive();
+        let unix =
+            |day: chrono::NaiveDate| day.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
+        let default = unix(today - chrono::Months::new(72));
+        let from = earliest.map_or(default, |start| start.min(default));
+        let through = unix(today + chrono::Days::new(2));
+        if let Some(mut kept) = self.market_cached(symbol, "s")
+            && (kept["doc"].is_null() || kept["from"].as_i64().is_some_and(|start| start <= from))
+        {
+            return Ok(kept["doc"].take());
+        }
+        let path = format!(
+            "/v8/finance/chart/{}?period1={from}&period2={through}&interval=1d&events=div,splits&includeAdjustedClose=true",
+            encoded(symbol)
+        );
+        let doc = self.public_chart(&path)?;
+        if doc.is_null() || doc["chart"]["result"][0].is_object() {
+            self.market_save(symbol, "s", &doc, Some(from))?;
+        }
+        Ok(doc)
+    }
+
+    fn public_get(&self, path: &str) -> Result<Value> {
+        Ok(serde_json::from_str(
+            &self.send_on("GET", path, None, true)?,
+        )?)
+    }
+
+    fn public_chart(&self, path: &str) -> Result<Value> {
+        match self.public_get(path) {
+            Err(Error::Other(message)) if message.starts_with("GET answered HTTP 404:") => {
+                Ok(Value::Null)
+            }
+            Ok(doc) if !doc["chart"]["error"].is_null() => {
+                Err("Yahoo did not return a usable chart".into())
+            }
+            result => result,
+        }
+    }
+
+    /// Reuse a quote or chart only if its fetch time satisfies this caller's price budget.
+    /// The last traded price may be older when an exchange is closed.
+    pub(crate) fn market_quote(&self, symbol: &str, max_age_ms: u64) -> Result<Value> {
+        let fresh = |v: &Value| {
+            v["at_ms"]
+                .as_u64()
+                .and_then(|at| now_ms().checked_sub(at))
+                .is_some_and(|age| age < max_age_ms)
+        };
+        if let Some(mut kept) = self.market_cached(symbol, "q").filter(fresh) {
+            return Ok(kept["doc"].take());
+        }
+        if let Some(mut kept) = self.market_cached(symbol, "s").filter(fresh)
+            && kept["doc"]["chart"]["result"][0]["meta"]["regularMarketPrice"].is_number()
+        {
+            return Ok(
+                json!({"chart":{"result":[{"meta": kept["doc"]["chart"]["result"][0]["meta"].take()}]}}),
+            );
+        }
+        let path = format!(
+            "/v8/finance/chart/{}?range=5d&interval=1d&includeAdjustedClose=true",
+            encoded(symbol)
+        );
+        let doc = self.public_chart(&path)?;
+        if doc.is_null() || doc["chart"]["result"][0].is_object() {
+            self.market_save(symbol, "q", &doc, None)?;
+        }
+        Ok(doc)
+    }
+
+    pub(crate) fn market_lookup(&self, symbol: &str) -> Result<Value> {
+        if let Some(mut kept) = self.market_cached(symbol, "m") {
+            return Ok(kept["doc"].take());
+        }
+        let path = format!(
+            "/v1/finance/search?q={}&quotesCount=6&newsCount=0",
+            encoded(symbol)
+        );
+        let doc = self.public_get(&path)?;
+        let row = doc["quotes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|row| row["symbol"] == symbol)
+            .cloned()
+            .unwrap_or_default();
+        self.market_save(symbol, "m", &row, None)?;
+        Ok(row)
+    }
+
+    pub(crate) fn public_batch<T: Send>(
+        &self,
+        symbols: BTreeSet<String>,
+        read: impl Fn(&str) -> Result<T> + Sync,
+    ) -> Result<Vec<(String, Result<T>)>> {
+        let symbols: Vec<_> = symbols.into_iter().collect();
+        let next = AtomicUsize::new(0);
+        let stopped = AtomicBool::new(false);
+        let worker = || {
+            let mut found = Vec::new();
+            while !stopped.load(Ordering::SeqCst) {
+                let Some(symbol) = symbols.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                    break;
+                };
+                let result = read(symbol);
+                if result.as_ref().is_err_and(|e| e.ends_the_session()) {
+                    stopped.store(true, Ordering::SeqCst);
+                }
+                found.push((symbol.clone(), result));
+            }
+            found
+        };
+        let mut all = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..PUBLIC_BATCH.min(symbols.len()))
+                .map(|_| scope.spawn(worker))
+                .collect();
+            let mut all = Vec::with_capacity(symbols.len());
+            for thread in threads {
+                all.extend(thread.join().map_err(|_| "public chart worker stopped")?);
+            }
+            Ok::<_, Error>(all)
+        })?;
+        if let Some(i) = all
+            .iter()
+            .position(|(_, result)| matches!(result, Err(Error::Refused(_))))
+            .or_else(|| {
+                all.iter()
+                    .position(|(_, result)| result.as_ref().is_err_and(|e| e.ends_the_session()))
+            })
+        {
+            return match all.swap_remove(i).1 {
+                Err(error) => Err(error),
+                Ok(_) => unreachable!(),
+            };
+        }
+        all.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        Ok(all)
     }
 
     pub fn quote_chart(&self, symbol: &str, now: i64) -> Result<Value> {
-        // A six-hour dividend cache could still say CLOSED well into today's session.
+        // Trading previews need the current session phase, not the portfolio history cache.
         self.chart_with_age(symbol, now - 7 * 86_400, now + 86_400, 60_000)
     }
 
@@ -476,6 +729,9 @@ mod tests {
             host,
             read_gap: READ_GAP_MS,
             write_gap: WRITE_GAP_MS,
+            public_next: Mutex::new(Instant::now()),
+            public_refused: AtomicBool::new(false),
+            public_counted: AtomicBool::new(false),
             changes_sent: AtomicU32::new(0),
             write_started: None,
             progress: WriteProgress::default(),

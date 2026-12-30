@@ -1,6 +1,7 @@
 //! A local stand-in for Yahoo's portfolio interface, with made-up data. Tests never reach Yahoo.
 #![allow(dead_code)]
 pub mod cases;
+pub mod market;
 
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -26,6 +27,8 @@ pub struct Faults {
     pub counted_lots: bool,
     pub shift_before_write: bool,
     pub delay_write_reply: bool,
+    /// Delay public rate-limit responses so all four slots receive the same refusal burst.
+    pub delay_refusal_reply: bool,
     /// Answer every request with this status.
     pub status: Option<u16>,
     /// Dividend answers for this symbol fail.
@@ -47,6 +50,7 @@ struct State {
     log: Vec<String>,
     serial: u32,
     trade_reads: u32,
+    market: Option<market::Data>,
 }
 
 pub struct Stub {
@@ -353,6 +357,9 @@ impl State {
         let body: Value = serde_json::from_str(body).unwrap_or(Value::Null);
         let answer = match (method, route) {
             ("GET", "/v7/finance/desktop/portfolio") => {
+                if let Some(market) = &self.market {
+                    return (200, json!({"finance":{"result":[{"userId":"sample-user","portfolios":market.portfolios}]}}).to_string());
+                }
                 let mut portfolios = self.portfolios.clone();
                 for p in &mut portfolios {
                     if p.get("cashPosition").is_some() || p.get("cashTransactions").is_some() {
@@ -386,6 +393,18 @@ impl State {
                 json!({"transactionsByPositionIdsMap": map})
             }
             ("GET", "/v1/test/getcrumb") => return (200, "sample-crumb".into()),
+            ("GET", "/v1/finance/search") if self.market.is_some() => {
+                let symbol = query(path, "q");
+                let market = self.market.as_ref().unwrap();
+                let mut row = market.charts.get(&symbol).map(|chart| {
+                    let meta = &chart["chart"]["result"][0]["meta"];
+                    json!({"symbol":symbol,"quoteType":meta["instrumentType"],"longname":meta["longName"],"category":meta["category"],"sector":meta["sector"]})
+                }).unwrap_or_else(|| json!({}));
+                if let Some(extra) = market.lookup.get(&symbol).and_then(Value::as_object) {
+                    row.as_object_mut().unwrap().extend(extra.clone());
+                }
+                json!({"quotes":if row == json!({}) { vec![] } else { vec![row] }})
+            }
             ("GET", "/v1/finance/search") => match query(path, "q").to_ascii_uppercase().as_str() {
                 "005930" | "SAMSUNG ELECTRONICS" => json!({"quotes":[
                     {"symbol":"SKIP-OPTION","quoteType":"OPTION"},
@@ -399,6 +418,18 @@ impl State {
             },
             ("GET", r) if r.starts_with("/v8/finance/chart/") => {
                 let symbol = decode(&r["/v8/finance/chart/".len()..]);
+                if let Some(market) = &self.market {
+                    if matches!(symbol.as_str(), "USD=X" | "BADHTTP") {
+                        return (
+                            422,
+                            r#"{"chart":{"error":{"description":"raw-private-422"}}}"#.into(),
+                        );
+                    }
+                    if let Some(chart) = market.charts.get(&symbol) {
+                        return (200, chart.to_string());
+                    }
+                    return (404, "no such symbol".into());
+                }
                 if matches!(symbol.as_str(), "ZZZNOTREAL" | "005930" | "247540") {
                     return (404, json!({"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}}).to_string());
                 }
@@ -680,7 +711,7 @@ fn serve(stream: TcpStream, state: &Mutex<State>) {
         return;
     }
     let body = String::from_utf8_lossy(&body).into_owned();
-    let (status, answer, delay_write_reply) = {
+    let (status, answer, delay_write_reply, delay_refusal_reply) = {
         let mut state = state.lock().unwrap();
         let mut entry = format!("{method} {path}");
         if !body.is_empty() {
@@ -696,10 +727,14 @@ fn serve(stream: TcpStream, state: &Mutex<State>) {
             status,
             answer,
             method != "GET" && state.faults.delay_write_reply,
+            status == 429 && state.faults.delay_refusal_reply,
         )
     };
     if delay_write_reply {
         std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+    if delay_refusal_reply {
+        std::thread::sleep(std::time::Duration::from_millis(150));
     }
     let mut stream = reader.into_inner();
     let _ = write!(
@@ -730,6 +765,7 @@ impl Stub {
             log: Vec::new(),
             serial: 0,
             trade_reads: 0,
+            market: None,
         }));
         if counted {
             state.lock().unwrap().renumber();
@@ -742,6 +778,17 @@ impl Stub {
             }
         });
         Self { url, state }
+    }
+
+    pub fn market_data(data: market::Data) -> Self {
+        let stub = Self::start(Faults::default());
+        stub.state.lock().unwrap().market = Some(data);
+        stub
+    }
+
+    /// Replace the recorded trades: the portfolio's ID and the transaction as Yahoo keeps it.
+    pub fn set_trades(&self, trades: Vec<(String, Value)>) {
+        self.state.lock().unwrap().trades = trades;
     }
 
     pub fn log(&self) -> Vec<String> {

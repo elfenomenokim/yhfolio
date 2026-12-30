@@ -20,5 +20,5 @@ yhfolio: refusing --adjust --apply because some dividends could not be read or m
 --- requests
 GET /v7/finance/desktop/portfolio?formatted=false&lang=en-US&region=US
 GET /ws/portfolio-api/v1/portfolio/transactions?pfId=p_41&category=trades&groupByPositionId=true&lang=en-US&region=US
-GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits
-GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits
+GET /v8/finance/chart/FERN?period1=_&period2=_&interval=1d&events=div,splits&includeAdjustedClose=true
+GET /v8/finance/chart/MOSS?period1=_&period2=_&interval=1d&events=div,splits&includeAdjustedClose=true

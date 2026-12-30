@@ -40,8 +40,19 @@ fn transcript(bin: &str, case: &Case) -> String {
         text += &format!("--- stderr\n{}", String::from_utf8_lossy(&out.stderr));
         text += "--- requests\n";
         let log = stub.log();
-        for request in &log[seen..] {
-            text += &steady(request);
+        let mut requests: Vec<_> = log[seen..].iter().map(|request| steady(request)).collect();
+        let public_chart = |request: &str| {
+            request.starts_with("GET /v8/finance/chart/")
+                && request.ends_with("&includeAdjustedClose=true")
+        };
+        // Public reads in the same batch race. Keep all signed-in requests in their exact order.
+        for group in requests.chunk_by_mut(|a, b| public_chart(a) == public_chart(b)) {
+            if public_chart(&group[0]) {
+                group.sort_unstable();
+            }
+        }
+        for request in requests {
+            text += &request;
             text.push('\n');
         }
         seen = log.len();

@@ -1,14 +1,14 @@
 ## Set up for a user
 
 1. Work in the person's own desktop session. Run `yhfolio --version`.
-   If it prints `yhfolio 0.2.0`, skip the install. No Rust or Python runtime is needed for the archive.
+   If it prints `yhfolio 0.3.0`, skip the install. No Rust or Python runtime is needed for the archive.
    Check `uname -sm` on macOS (Darwin arm64 or x86_64), or
    `[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture` in Windows PowerShell (X64).
    Don't offer untested platforms as supported.
 2. In an empty download folder, get the matching release and checksum. On macOS:
    ```sh
    base=https://github.com/elfenomenokim/yhfolio/releases/latest/download
-   name=yhfolio-0.2.0-macos-universal
+   name=yhfolio-0.3.0-macos-universal
    curl -fLO "$base/$name.tar.gz" && curl -fLO "$base/SHA256SUMS.txt"
    grep -F "  $name.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -
    ```
@@ -16,7 +16,7 @@
    `export PATH="$PWD:$PATH"` in this shell. On Windows instead:
    ```powershell
    $base = 'https://github.com/elfenomenokim/yhfolio/releases/latest/download'
-   $name = 'yhfolio-0.2.0-windows-x64'
+   $name = 'yhfolio-0.3.0-windows-x64'
    Invoke-WebRequest "$base/$name.zip" -OutFile "$name.zip"
    Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
    $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash

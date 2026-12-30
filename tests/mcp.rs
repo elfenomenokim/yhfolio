@@ -99,6 +99,198 @@ fn buy(quantity: f64) -> Value {
         {"side": "BUY", "symbol": "fern", "date": "2026-12-15", "quantity": quantity, "price": 9.5}]})
 }
 
+#[test]
+fn risk_and_target_shares_are_read_only() {
+    let home = Home::with_sample();
+    let stub = Stub::market_data(support::market::plain());
+    let mut client = Client::start(&home, &stub, &[]);
+    let tools = client.ask("tools/list", json!({}));
+    for name in ["yahoo_risk", "yahoo_rebalance"] {
+        let tool = tools["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == name)
+            .unwrap();
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        let description = tool["description"].as_str().unwrap();
+        if name == "yahoo_risk" {
+            assert!(!description.to_lowercase().contains("leverag"));
+        } else {
+            assert!(
+                description.contains("Default to value weight")
+                    && description.contains("exposure=true")
+            );
+        }
+    }
+    let risk = client.call(
+        "yahoo_risk",
+        json!({"portfolios":["p_41"],"drop":15,"include_macro":true}),
+    );
+    assert_eq!(risk["ok"], true, "{risk}");
+    assert_eq!(risk["data"]["risk"]["drop_percent"], 15.0);
+    assert!(!risk.to_string().to_lowercase().contains("leverag"));
+    let plan = client.call(
+        "yahoo_rebalance",
+        json!({"portfolio":"p_41","targets":{"FERN":45},"fractional":true}),
+    );
+    assert_eq!(plan["ok"], true, "{plan}");
+    assert_eq!(plan["data"]["rebalance"]["cash_left"], 165.0);
+    assert_eq!(plan["data"]["rebalance"]["basis"], "value_weight");
+    let exposure = client.call(
+        "yahoo_rebalance",
+        json!({"portfolio":"p_41","targets":{"FERN":45},"exposure":true}),
+    );
+    assert_eq!(exposure["data"]["rebalance"]["basis"], "exposure");
+    assert!(stub.log().iter().all(|r| r.starts_with("GET ")));
+}
+
+#[test]
+fn risk_returns_and_tax_share_one_daily_chart_and_keep_country_explicit() {
+    use support::market::{chart, plain};
+    let home = Home::with_sample();
+    let mut data = plain();
+    for (symbol, price) in [
+        ("SPY", 100.0),
+        ("OLD", 25.0),
+        ("MOSS", 15.0),
+        ("KRW=X", 1300.0),
+    ] {
+        data.charts
+            .insert(symbol.into(), chart(symbol, price, 1.0, 1900));
+    }
+    data.charts.get_mut("FERN").unwrap()["chart"]["result"][0]["events"] = json!({"dividends": {
+        "d": {"date":chrono::NaiveDate::from_ymd_opt(2026,9,23).unwrap().and_hms_opt(14,0,0).unwrap().and_utc().timestamp(), "amount":0.4}
+    }});
+    let stub = Stub::market_data(data);
+    let mut client = Client::start(&home, &stub, &[]);
+    let tax_no_country = home.run(BIN, &stub.url, &["--json", "tax", "p_41", "--year", "2025"]);
+    assert!(!tax_no_country.status.success());
+    assert!(String::from_utf8_lossy(&tax_no_country.stdout).contains("--country kr"));
+    assert!(stub.log().is_empty());
+    let risk = client.call("yahoo_risk", json!({"portfolios":["p_41"]}));
+    assert_eq!(risk["ok"], true, "{risk}");
+    let returns = client.call("yahoo_returns", json!({"portfolio":"p_41"}));
+    assert_eq!(returns["ok"], true, "{returns}");
+    assert_eq!(returns["data"]["returns"]["index_symbol"], "SPY");
+    assert!(
+        returns["data"]["returns"]["notes"]
+            .to_string()
+            .contains("dividends counted"),
+        "{returns}"
+    );
+    let tax = client.call(
+        "yahoo_tax",
+        json!({"portfolios":["p_41"],"country":"kr","year":2025,"other_gain":-200000}),
+    );
+    assert_eq!(tax["ok"], true, "{tax}");
+    assert_eq!(tax["data"]["tax"]["other_gain"], -200000);
+    assert!(
+        tax["data"]["tax"]["first_in_first_out"]["net_gain"].is_number(),
+        "{tax}"
+    );
+    for (args, label) in [
+        (&["returns", "p_41"][..], "금액 가중 수익률"),
+        (
+            &["tax", "p_41", "--year", "2025", "--country", "kr"][..],
+            "추정 세액",
+        ),
+    ] {
+        let out = home
+            .command(BIN, &stub.url, args)
+            .env("YHFOLIO_LANG", "ko")
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains(label),
+            "{:?}",
+            out.stdout
+        );
+    }
+    let english = home.run(
+        BIN,
+        &stub.url,
+        &["tax", "p_41", "--year", "2025", "--country", "kr"],
+    );
+    assert!(english.status.success());
+    let english = String::from_utf8(english.stdout).unwrap();
+    let sales_heading = "Sales — Sample p_41";
+    assert!(english.contains(sales_heading), "{english}");
+    assert!(english.find("Estimated tax").unwrap() < english.find(sales_heading).unwrap());
+    assert_eq!(english.matches(sales_heading).count(), 1);
+    assert!(english.contains("  OLD  sold"));
+    let dividends = client.call("yahoo_dividends", json!({"portfolio":"p_41"}));
+    assert_eq!(dividends["ok"], true, "{dividends}");
+    let log = stub.log();
+    let mut symbols = std::collections::BTreeSet::new();
+    for req in log
+        .iter()
+        .filter(|r| r.starts_with("GET /v8/finance/chart/"))
+    {
+        assert!(req.contains("events=div,splits"), "{req}");
+        let (symbol, _) = req.split_once('?').unwrap();
+        assert!(symbols.insert(symbol), "chart requested twice: {symbol}");
+    }
+    assert_eq!(symbols.len(), 6, "{symbols:?}");
+    assert!(log.iter().all(|r| r.starts_with("GET ")));
+}
+
+#[test]
+fn daily_history_extends_for_older_trades_and_stops_the_batch_on_refusal() {
+    use chrono::NaiveDate;
+    use yhfolio::{Config, Paths, Session};
+    let home = Home::with_sample();
+    let stub = Stub::market_data(support::market::plain());
+    let paths = Paths::under_home(home.path());
+    let config = Config::load(&paths).unwrap();
+    let session = Session::open_at(&paths, &config, config.profile(), Some(&stub.url)).unwrap();
+    assert!(session.history("FERN").unwrap().is_some());
+    let old = NaiveDate::from_ymd_opt(2010, 1, 2).unwrap();
+    let symbols = ["FERN".to_owned()].into_iter().collect();
+    assert_eq!(session.histories(&symbols, old).unwrap().len(), 1);
+    assert_eq!(session.histories(&symbols, old).unwrap().len(), 1);
+    assert!(session.history("FERN").unwrap().is_some());
+    let log = stub.log();
+    assert_eq!(support::market::count_charts(&stub), 2);
+    let starts: Vec<i64> = log
+        .iter()
+        .filter_map(|line| {
+            line.split_once("period1=")?
+                .1
+                .split('&')
+                .next()?
+                .parse()
+                .ok()
+        })
+        .collect();
+    assert!(starts[1] < starts[0], "{log:?}");
+    drop(session);
+
+    let refused = Stub::start(Faults {
+        status: Some(429),
+        delay_refusal_reply: true,
+        ..Faults::default()
+    });
+    let session = Session::open_at(&paths, &config, config.profile(), Some(&refused.url)).unwrap();
+    let symbols = (0..12).map(|i| format!("DEMO{i}")).collect();
+    assert_eq!(
+        session.histories(&symbols, old).unwrap_err().code(),
+        "refused"
+    );
+    let sent = support::market::count_charts(&refused);
+    assert_eq!(sent, 4);
+    assert_eq!(
+        std::fs::read_to_string(paths.state_dir.join("refusals")).unwrap(),
+        "1"
+    );
+    assert_eq!(
+        session.histories(&symbols, old).unwrap_err().code(),
+        "resting"
+    );
+    assert_eq!(support::market::count_charts(&refused), sent);
+}
+
 fn left_files(home: &Home) -> usize {
     std::fs::read_dir(home.path().join(".local/state/yhfolio"))
         .unwrap()
@@ -288,4 +480,61 @@ fn a_lost_save_is_never_answered_with_try_again() {
             .contains("Do not save again"),
         "{saved}"
     );
+}
+
+#[test]
+fn fund_answers_round_trip_through_mcp_and_remember_without_yahoo_access() {
+    let home = Home::with_sample();
+    let stub = Stub::market_data(support::market::plain());
+    let mut client = Client::start(&home, &stub, &[]);
+    let schema = client.ask("tools/list", json!({}));
+    let tools = schema["tools"].as_array().unwrap();
+    let risk = tools.iter().find(|t| t["name"] == "yahoo_risk").unwrap();
+    assert!(risk["inputSchema"]["properties"].get("assume").is_some());
+    let remember = tools
+        .iter()
+        .find(|t| t["name"] == "yahoo_remember_fund")
+        .unwrap();
+    assert_eq!(remember["annotations"]["readOnlyHint"], false);
+    assert_eq!(remember["annotations"]["openWorldHint"], false);
+    assert!(
+        remember["inputSchema"]["properties"]
+            .get("underlying")
+            .is_some()
+    );
+    let base = client.call("yahoo_risk", json!({}));
+    assert_eq!(base["ok"], true);
+    assert!(base["data"]["risk"].get("to_confirm").is_none());
+    for ticker in ["FERN", "fern"] {
+        let temporary = client.call("yahoo_risk", json!({"assume":{ticker:{"beta":3.0}}}));
+        assert_eq!(temporary["data"]["risk"]["beta"], 2.0, "{temporary}");
+        assert_eq!(
+            temporary["data"]["risk"]["holdings"][0]["method"],
+            "settings; as you said"
+        );
+        assert_eq!(client.call("yahoo_risk", json!({})), base);
+    }
+    let plan = client.call(
+        "yahoo_rebalance",
+        json!({"portfolio":"p_41","targets":{"FERN":20},"assume":{"FERN":{"kind":"stock"}}}),
+    );
+    assert_eq!(
+        plan["data"]["rebalance"]["targets"][0]["trades"][0]["as_you_said"],
+        true
+    );
+    let before = stub.log().len();
+    let saved = client.call(
+        "yahoo_remember_fund",
+        json!({"symbol":"fern","beta":3.0,"kind":"stock"}),
+    );
+    assert_eq!(saved["ok"], true, "{saved}");
+    assert_eq!(saved["data"]["symbols"]["FERN"]["beta"], 3.0);
+    assert_eq!(
+        stub.log().len(),
+        before,
+        "remembering must not send any Yahoo request"
+    );
+    let report = client.call("yahoo_risk", json!({}));
+    assert_eq!(report["data"]["risk"]["beta"], 2.0);
+    assert!(report["data"]["risk"].get("to_confirm").is_none());
 }

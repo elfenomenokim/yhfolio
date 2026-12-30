@@ -19,8 +19,8 @@ use std::{
     time::Duration,
 };
 use yhfolio::{
-    Broker, Config, CookieSource, DEFAULT_WAIT_SECONDS, Error, Fields, Method, Orders, Paths,
-    Portfolio, PortfolioSettings, Result, Session,
+    AssetKind, Broker, Config, CookieSource, DEFAULT_WAIT_SECONDS, Error, Fields, FundAssumption,
+    Method, Orders, Paths, Portfolio, PortfolioSettings, Result, RiskOptions, Session, TargetBasis,
 };
 
 const ROOT_HELP: &str = "{about-with-newline}
@@ -36,6 +36,9 @@ Everyday commands:
 
 More commands:
   list, show, tx, dividends, export
+  risk, rebalance     See benchmark sensitivity or size hypothetical trades
+  symbol              Manage remembered fund details locally
+  returns, tax        See your return or estimate Korean tax on sales
   deposit, withdraw, template, edit, delete
   create, create-test, drop-test, set, add-symbol, remove-symbol, move
   order, order-portfolios, views, set-view, delete-view
@@ -144,6 +147,87 @@ enum Job {
     },
     /// Dated dividends of one portfolio
     Dividends { portfolio: String },
+    /// What a portfolio returned, beside the same money in an index
+    Returns {
+        portfolio: String,
+        /// Only this calendar year
+        #[arg(long)]
+        year: Option<i32>,
+        /// Yahoo symbol to compare with (default: by what most of the money put in tracks)
+        #[arg(long, value_name = "SYMBOL")]
+        benchmark: Option<String>,
+    },
+    /// Estimate Korean tax on foreign-listed shares sold in a year (Korea only)
+    Tax {
+        /// Every brokerage account to net; accounts not named are missing
+        #[arg(required = true)]
+        portfolios: Vec<String>,
+        /// kr, the only supported country
+        #[arg(long)]
+        country: Option<String>,
+        #[arg(long)]
+        year: i32,
+        /// Gain (or loss, negative) in won from accounts not named here
+        #[arg(
+            long,
+            value_name = "KRW",
+            default_value_t = 0,
+            allow_negative_numbers = true
+        )]
+        other_gain: i64,
+    },
+    /// See portfolio beta, underlying exposure and the effect of a benchmark drop
+    Risk {
+        /// Portfolio IDs or names (default: portfolios included in the account total)
+        #[arg(value_name = "PORTFOLIO", conflicts_with = "all")]
+        portfolios: Vec<String>,
+        /// Include every investment portfolio, even those out of the account total
+        #[arg(long)]
+        all: bool,
+        /// Yahoo index symbol (default: ^KS11 for mostly Korean underlyings, otherwise ^GSPC)
+        #[arg(long, value_name = "SYMBOL")]
+        benchmark: Option<String>,
+        /// Replace value plus cash with this amount in the report currency
+        #[arg(long)]
+        capital: Option<f64>,
+        /// Size of the benchmark drop, in percent
+        #[arg(long, default_value_t = 10.0)]
+        drop: f64,
+        /// Include bonds, commodities, currencies, volatility and crypto in beta
+        #[arg(long)]
+        include_macro: bool,
+        /// Use SYMBOL=UNDERLYING, SYMBOL=UNDERLYING*2, SYMBOL=macro, or SYMBOL=beta:1.1 for this report
+        #[arg(long)]
+        assume: Vec<String>,
+        #[arg(long, hide = true, conflicts_with = "assume")]
+        assume_json: Option<String>,
+    },
+    /// Calculate the trades to reach target percentages; never place an order
+    Rebalance {
+        portfolio: String,
+        /// Target value weight, e.g. FERN=20 (repeat --target for more)
+        #[arg(long, required = true, num_args = 1.., value_name = "SYMBOL=PERCENT")]
+        target: Vec<String>,
+        /// Count the fund's multiple: target underlying exposure rather than value weight
+        #[arg(long)]
+        exposure: bool,
+        /// Replace value plus cash with this amount in the portfolio currency
+        #[arg(long)]
+        capital: Option<f64>,
+        /// Allow fractional instead of rounding the trade to whole shares
+        #[arg(long)]
+        fractional: bool,
+        /// Use SYMBOL=UNDERLYING, SYMBOL=UNDERLYING*2, SYMBOL=macro, or SYMBOL=beta:1.1 for this report
+        #[arg(long)]
+        assume: Vec<String>,
+        #[arg(long, hide = true, conflicts_with = "assume")]
+        assume_json: Option<String>,
+    },
+    /// Remember, list, or remove fund details in the local config only
+    Symbol {
+        #[command(subcommand)]
+        job: SymbolJob,
+    },
     /// Compare with your broker by answering questions or reading a snapshot file
     Check {
         portfolio: Option<String>,
@@ -283,6 +367,26 @@ struct FieldArgs {
     note: Option<String>,
 }
 
+#[derive(Subcommand)]
+enum SymbolJob {
+    /// Remember the supplied fields; leave other settings unchanged
+    Set {
+        symbol: String,
+        #[arg(long)]
+        underlying: Option<String>,
+        #[arg(long, allow_negative_numbers = true)]
+        multiple: Option<f64>,
+        #[arg(long)]
+        kind: Option<AssetKind>,
+        #[arg(long, allow_negative_numbers = true)]
+        beta: Option<f64>,
+    },
+    /// List saved symbol settings
+    List,
+    /// Remove one saved symbol entry
+    Remove { symbol: String },
+}
+
 impl Job {
     fn name(&self) -> &'static str {
         match self {
@@ -293,6 +397,11 @@ impl Job {
             Self::Show { .. } => "show",
             Self::Tx { .. } => "tx",
             Self::Dividends { .. } => "dividends",
+            Self::Returns { .. } => "returns",
+            Self::Tax { .. } => "tax",
+            Self::Risk { .. } => "risk",
+            Self::Rebalance { .. } => "rebalance",
+            Self::Symbol { .. } => "symbol",
             Self::Check { .. } => "check",
             Self::Views => "views",
             Self::SetView { .. } => "set-view",
@@ -328,6 +437,11 @@ impl Job {
             | Self::Show { .. }
             | Self::Tx { .. }
             | Self::Dividends { .. }
+            | Self::Returns { .. }
+            | Self::Tax { .. }
+            | Self::Risk { .. }
+            | Self::Rebalance { .. }
+            | Self::Symbol { .. }
             | Self::Views
             | Self::Export { .. }
             | Self::Template { .. } => None,
@@ -846,6 +960,113 @@ fn require_stable_id(id: &str, apply: bool) -> Result<()> {
     Ok(())
 }
 
+/// A portfolio's recorded trades, and the records the report cannot use.
+fn report_trades(
+    session: &mut Session,
+    id: &str,
+) -> Result<(Vec<yhfolio::returns::Trade>, Vec<String>)> {
+    let (mut trades, mut unreadable) = (Vec::new(), Vec::new());
+    for row in session.transactions(id)? {
+        match yhfolio::returns::Trade::new(
+            row.date.as_deref(),
+            row.kind.as_deref(),
+            row.symbol.as_deref(),
+            row.quantity,
+            row.price,
+            row.commission,
+        ) {
+            Ok(trade) => trades.push(trade),
+            Err(why) => unreadable.push(why),
+        }
+    }
+    Ok((trades, unreadable))
+}
+
+fn returns_report(
+    session: &mut Session,
+    id: &str,
+    year: Option<i32>,
+    benchmark: Option<&str>,
+) -> Result<yhfolio::returns::Report> {
+    use yhfolio::returns::{Cash, Input, report};
+    let portfolio = session.portfolio(id)?;
+    let currency = portfolio.currency.clone().unwrap_or_else(|| "USD".into());
+    let (trades, mut unreadable) = report_trades(session, id)?;
+    let mut cash = Vec::new();
+    for row in Session::cash_from_snapshot(&portfolio)? {
+        match Cash::new(
+            row.date.as_deref(),
+            row.kind.as_deref(),
+            row.quantity,
+            row.currency.as_deref().unwrap_or(&currency),
+        ) {
+            Ok(entry) => cash.push(entry),
+            Err(why) => unreadable.push(why),
+        }
+    }
+    let mut input = Input {
+        benchmark: None,
+        tracks: Default::default(),
+        balance: portfolio.cash.map(|amount| {
+            (
+                amount,
+                portfolio.cash_currency().unwrap_or(&currency).to_owned(),
+            )
+        }),
+        trades_move_cash: portfolio.cash_performance.as_deref() == Some("AUTO"),
+        today: chrono::Local::now().date_naive(),
+        currency,
+        trades,
+        cash,
+        year,
+        unreadable,
+    };
+    session.compare_with(&mut input, benchmark)?;
+    let quotes = input.market_batched(|symbols| session.histories(symbols, input.first_day()))?;
+    Ok(report(&input, &quotes))
+}
+
+fn tax_report(
+    session: &mut Session,
+    portfolios: &[String],
+    year: i32,
+    other_gain: i64,
+    json: bool,
+) -> Result<yhfolio::tax::Report> {
+    use yhfolio::tax::{Account, Input, estimate};
+    let mut input = Input {
+        year,
+        accounts: Vec::new(),
+        other_gain,
+        unreadable: Vec::new(),
+    };
+    let all = entry::portfolios(session)?;
+    let mut seen = BTreeSet::new();
+    for selector in portfolios {
+        let id = entry::target_from(&all, selector, json)?;
+        // Account selection by name or ID must not count the same sales twice.
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        let name = all
+            .iter()
+            .find(|p| p.id == id)
+            .ok_or_else(|| format!("No portfolio with ID {id}"))?
+            .name
+            .clone();
+        let (trades, unreadable) = report_trades(session, &id)?;
+        input
+            .unreadable
+            .extend(unreadable.into_iter().map(|why| format!("{name}: {why}")));
+        input.accounts.push(Account { name, trades });
+    }
+    let Some(first) = input.first_day() else {
+        return Ok(estimate(&input, &Default::default()));
+    };
+    let quotes = input.market_batched(|symbols| session.histories(symbols, first))?;
+    Ok(estimate(&input, &quotes))
+}
+
 fn run(
     args: &Args,
     out: &mut Out,
@@ -863,6 +1084,9 @@ fn run(
             file.display()
         );
         return Ok(());
+    }
+    if let Job::Tax { country, .. } = job {
+        yhfolio::tax::korea_only(country.as_deref())?;
     }
     if let Job::Mcp { allow_save } = job {
         return mcp::serve(args.profile.clone(), *allow_save);
@@ -886,6 +1110,51 @@ fn run(
         }
     }
     let paths = Paths::from_env()?;
+    if let Job::Symbol { job } = job {
+        let config = match job {
+            SymbolJob::Set {
+                symbol,
+                underlying,
+                multiple,
+                kind,
+                beta,
+            } => {
+                let config = Config::update_symbol(
+                    &paths,
+                    symbol,
+                    Some(&FundAssumption {
+                        underlying: underlying.clone(),
+                        multiple: *multiple,
+                        kind: *kind,
+                        beta: *beta,
+                    }),
+                )?;
+                say!(
+                    out,
+                    "{}: remembered in local config.json, not Yahoo.",
+                    symbol
+                );
+                config
+            }
+            SymbolJob::List => {
+                let config = Config::load(&paths)?;
+                if config.symbols.is_empty() {
+                    say!(out, "No saved symbol settings.");
+                }
+                for (ticker, settings) in &config.symbols {
+                    say!(out, "{ticker}: {}", serde_json::to_string(settings)?);
+                }
+                config
+            }
+            SymbolJob::Remove { symbol } => {
+                let config = Config::update_symbol(&paths, symbol, None)?;
+                say!(out, "{}: no longer saved in local config.json.", symbol);
+                config
+            }
+        };
+        out.data("symbols", config.symbols);
+        return Ok(());
+    }
     let config = Config::load(&paths)?;
     let name = args
         .profile
@@ -966,7 +1235,80 @@ fn run(
             .attach(session);
     }
     match job {
-        Job::Home | Job::Login { .. } | Job::Mcp { .. } | Job::Template { .. } => {}
+        Job::Home
+        | Job::Login { .. }
+        | Job::Mcp { .. }
+        | Job::Template { .. }
+        | Job::Symbol { .. } => {}
+        Job::Returns {
+            portfolio,
+            year,
+            benchmark,
+        } => {
+            let id = entry::target(session, Some(portfolio), out.json)?;
+            out.returns(returns_report(session, &id, *year, benchmark.as_deref())?);
+        }
+        Job::Tax {
+            portfolios,
+            year,
+            other_gain,
+            ..
+        } => {
+            out.tax(tax_report(
+                session,
+                portfolios,
+                *year,
+                *other_gain,
+                out.json,
+            )?);
+        }
+        Job::Risk {
+            portfolios,
+            all,
+            benchmark,
+            capital,
+            drop,
+            include_macro,
+            assume,
+            assume_json,
+        } => {
+            let assumptions = FundAssumption::from_flags(assume, assume_json.as_deref())?;
+            out.risk(session.risk_with_assumptions(
+                RiskOptions {
+                    portfolios,
+                    all: *all,
+                    benchmark: benchmark.as_deref(),
+                    capital: *capital,
+                    drop_percent: Some(*drop),
+                    include_macro: *include_macro,
+                },
+                &assumptions,
+            )?);
+        }
+        Job::Rebalance {
+            portfolio,
+            target,
+            capital,
+            fractional,
+            exposure,
+            assume,
+            assume_json,
+        } => {
+            let basis = if *exposure {
+                TargetBasis::Exposure
+            } else {
+                TargetBasis::ValueWeight
+            };
+            let assumptions = FundAssumption::from_flags(assume, assume_json.as_deref())?;
+            out.rebalance(session.rebalance_with_assumptions(
+                portfolio,
+                target,
+                *capital,
+                *fractional,
+                basis,
+                &assumptions,
+            )?);
+        }
         Job::List => {
             let all = entry::portfolios(session)?;
             for p in &all {
@@ -1464,6 +1806,23 @@ fn create(
     Ok(())
 }
 
+fn allocation_command_line() -> Option<&'static str> {
+    let mut words = std::env::args_os().skip(1);
+    while let Some(word) = words.next() {
+        match word.to_str()? {
+            "--profile" => {
+                words.next()?;
+            }
+            "--json" => {}
+            s if s.starts_with("--profile=") => {}
+            "risk" => return Some("risk"),
+            "rebalance" => return Some("rebalance"),
+            _ => return None,
+        }
+    }
+    None
+}
+
 fn main() {
     let args = match Args::try_parse() {
         Ok(args) => args,
@@ -1474,6 +1833,15 @@ fn main() {
             // Help and the version are not errors and stay text.
             if json && error.use_stderr() {
                 output::usage_error(&error.to_string());
+                std::process::exit(error.exit_code());
+            }
+            if error.use_stderr()
+                && matches!(entry::Lang::detect(), entry::Lang::Ko)
+                && let Some(command) = allocation_command_line()
+            {
+                eprintln!(
+                    "yhfolio: 입력값을 확인하세요. 명령 사용법은 yhfolio {command} --help에서 볼 수 있습니다."
+                );
                 std::process::exit(error.exit_code());
             }
             error.exit();
@@ -1510,9 +1878,18 @@ fn main() {
         );
     }
     let korean_menu_error = matches!(menu_lang, Some(entry::Lang::Ko)) && result.is_err();
-    if korean_menu_error {
+    let korean_allocation_error = !args.json
+        && result.is_err()
+        && matches!(job, Job::Risk { .. } | Job::Rebalance { .. })
+        && matches!(entry::Lang::detect(), entry::Lang::Ko);
+    if korean_menu_error || korean_allocation_error {
         if let Err(ref error) = result {
-            eprintln!("yhfolio: {}", home::error_ko(error));
+            let message = if korean_allocation_error {
+                output::allocation_error_ko(error)
+            } else {
+                home::error_ko(error)
+            };
+            eprintln!("yhfolio: {message}");
         }
     } else {
         out.finish(&ran, result.as_ref().err());
@@ -1520,6 +1897,7 @@ fn main() {
     if let Err(error) = result {
         if !args.json
             && !korean_menu_error
+            && !korean_allocation_error
             && let Some(hint) = home::hint(&error)
         {
             eprintln!("{hint}");

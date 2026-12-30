@@ -49,13 +49,13 @@ AI가 화면에서 읽은 거래를 yhfolio로 미리 보여 줍니다. 야후�
 
 ### 1. 파일 열기
 
-[다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래에서 **Assets**가 접혀 있으면 눌러 펼치세요. 대부분의 윈도우 PC는 x64입니다. **Source code**가 아니라 `yhfolio-0.2.0-windows-x64.zip`을 받으세요. [파일 확인 방법과 보안 경고 안내](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md)
+[다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래에서 **Assets**가 접혀 있으면 눌러 펼치세요. 대부분의 윈도우 PC는 x64입니다. **Source code**가 아니라 `yhfolio-0.3.0-windows-x64.zip`을 받으세요. [파일 확인 방법과 보안 경고 안내](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md)
 
 ZIP 파일을 오른쪽 클릭해 **모두 압축 풀기**를 누르세요. 풀린 폴더 안에서 `yhfolio.exe`를 더블 클릭하세요. 이름이 `yhfolio`로만 보이면 유형이 **응용 프로그램**인 파일을 여세요. 질문이 나오면 답을 입력하고 Enter를 누르세요.
 
 **맥이라면 이 두 줄만 다릅니다.**
 
-1. 같은 페이지에서 `yhfolio-0.2.0-macos-universal.tar.gz`를 받아 [확인](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md#맥에서-파일-확인하고-열기)한 뒤 압축을 푸세요.
+1. 같은 페이지에서 `yhfolio-0.3.0-macos-universal.tar.gz`를 받아 [확인](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md#맥에서-파일-확인하고-열기)한 뒤 압축을 푸세요.
 2. 터미널에 `cd`와 공백을 입력하고 풀린 폴더를 끌어다 놓은 뒤 Enter를 누르세요. `./yhfolio`를 입력하고 Enter를 누르세요.
 
 ### 2. 야후에 로그인하기
@@ -119,6 +119,10 @@ ZIP 파일을 오른쪽 클릭해 **모두 압축 풀기**를 누르세요. 풀�
 `yhfolio buy 005930.KS 1 60,000 --portfolio 1`
 
 `list`의 첫 줄이 1번입니다. `--portfolio 1`의 숫자를 내 포트폴리오 번호로 바꾸세요. 포트폴리오가 하나뿐이면 `--portfolio 1`을 빼도 됩니다.
+
+`yhfolio risk --drop 10`으로 계좌의 베타와 시장이 10% 하락했을 때의 계산값을 확인할 수 있습니다. `yhfolio rebalance p_41 --target FERN=20`은 목표 비중 20%를 맞추려면 몇 주를 사고팔아야 하는지 보여 줍니다(가상 계좌·종목 예시). 두 명령 모두 야후에 기록하거나 주문을 내지 않습니다. [위험과 목표 수량 명령](docs/ko/commands.md#포트폴리오-위험과-목표-수량) · [지수와 수익률 비교](docs/ko/commands.md#실제-수익률) · [해외 상장 주식 양도소득세 추정](docs/ko/commands.md#한국-양도소득세-추정)
+
+펀드 정보에 따라 계좌 베타가 크게 달라질 때만 확인을 요청합니다. 이번 계산에만 답을 적용할 수도 있고, 다음에도 쓰도록 로컬에 저장할 수도 있습니다.
 
 ## 사용 전 확인할 점
 

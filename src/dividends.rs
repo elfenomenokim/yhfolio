@@ -1,8 +1,9 @@
 //! Dated dividends from Yahoo chart events.
-//! Chart amounts are per share after every later split, and Yahoo keeps the share counts of a
-//! portfolio on that same basis, so the two are multiplied as they are.
-use crate::{Result, client, settings};
-use rust_decimal::Decimal;
+//! Chart amounts are per share after every later split. Yahoo restates the rows of a position that
+//! was open at a split and leaves those of a position closed before it, so where a symbol has split
+//! each row is first counted in today's shares, told apart by its price ([`returns::restate`]).
+use crate::{Result, client, returns, settings};
+use rust_decimal::{Decimal, prelude::ToPrimitive};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -152,10 +153,93 @@ pub fn shares_before(trades: &[Value], symbol: &str, ex_date: &str) -> Result<De
     Ok(total)
 }
 
-/// Determines the earliest date from which to request chart events per symbol.
+/// The rows of one symbol in today's shares, and what [`returns::restate`] left as recorded.
+pub struct Holding {
+    pub rows: Vec<Value>,
+    pub restated: returns::Restated,
+}
+
+/// The rows of `symbol` with their share counts in today's shares, by [`returns::restate`].
+/// The error names a row from before a split that cannot be told: no price, or no close that day.
+pub fn in_todays_shares(
+    trades: &[Value],
+    symbol: &str,
+    series: &returns::Series,
+) -> Result<Holding> {
+    let market = returns::Market::from([(symbol.to_owned(), series.clone())]);
+    let mut rows: Vec<Value> = trades
+        .iter()
+        .filter(|t| t["symbol"] == symbol)
+        .cloned()
+        .collect();
+    // The rows a split comes after, and where each stands in `rows`.
+    let (mut before, mut places) = (Vec::new(), Vec::new());
+    for (at, row) in rows.iter().enumerate() {
+        let date = row["date"].as_str().unwrap_or("");
+        let quantity = settings::decimal(&row["quantity"])?;
+        let day = chrono::NaiveDate::parse_from_str(date, "%Y%m%d").ok();
+        // With no split after it, a row counts the same whether or not Yahoo restated it.
+        if quantity.is_zero() || day.is_some_and(|day| series.splits.iter().all(|s| s.0 <= day)) {
+            continue;
+        }
+        // A spin-off adjustment alone changes no share count, so such a row needs no price.
+        let needed = day.is_none_or(|day| {
+            let mut later = series.splits.iter().filter(|s| s.0 > day);
+            later.any(|s| returns::share_split(s.1))
+        });
+        // Which side the row is on does not change its basis.
+        let trade = returns::Trade::new(
+            Some(date),
+            Some("BUY"),
+            Some(symbol),
+            quantity.to_f64(),
+            row["pricePerShare"].as_f64(),
+            None,
+        );
+        match trade {
+            Ok(trade) if returns::on(&series.close, trade.date).is_some() => {
+                before.push(trade);
+                places.push(at);
+            }
+            _ if needed => {
+                return Err(format!(
+                    "the row of {date} is from before a split and needs a price and that day's close"
+                )
+                .into());
+            }
+            _ => {}
+        }
+    }
+    let restated = returns::restate(&before, &market);
+    for (&at, (trade, &factor)) in places.iter().zip(before.iter().zip(&restated.factors)) {
+        if factor != 1.0 {
+            let shares = Decimal::from_f64_retain(trade.quantity * factor)
+                .ok_or("a restated share count is out of range")?;
+            rows[at]["quantity"] =
+                serde_json::from_str(&shares.round_dp(12).normalize().to_string())?;
+        }
+    }
+    Ok(Holding { rows, restated })
+}
+
+/// The amount per share as paid then: the chart's figure has any spin-off adjustment taken out.
+fn traded(
+    restated: &returns::Restated,
+    symbol: &str,
+    ex_date: chrono::NaiveDate,
+    per_share: Decimal,
+) -> Decimal {
+    let scale = restated.scale(symbol, ex_date);
+    match Decimal::from_f64_retain(scale) {
+        Some(scale) if scale != Decimal::ONE => (per_share * scale).round_dp(6).normalize(),
+        _ => per_share,
+    }
+}
+
+/// Determines the earliest date from which dividends are wanted per symbol.
 ///
 /// When `since` is `Some(min_date)`, skips symbols that held zero shares on every date `>= min_date`
-/// and starts the chart window at `min_date` (buffered back 1 day when fetching).
+/// and starts at `min_date`. The chart is still asked from the first row, for the splits in between.
 pub fn symbol_ranges(trades: &[Value], since: Option<&str>) -> Result<BTreeMap<String, String>> {
     let mut by_symbol: BTreeMap<String, Vec<(String, Decimal)>> = BTreeMap::new();
     for t in trades {
@@ -220,28 +304,48 @@ pub fn symbol_ranges(trades: &[Value], since: Option<&str>) -> Result<BTreeMap<S
     Ok(ranges)
 }
 
-/// Fetches dated dividends for a portfolio from Yahoo chart API.
-///
-/// Returns `(dividends, warnings, failed_symbols)`.
-/// Fatal session/rate-limit errors stop immediately and are returned as `Err`.
-/// Per-symbol failures are recorded in `warnings` and `failed_symbols` without treating them as zero.
-pub fn fetch(
+pub(crate) struct Fetched {
+    pub rows: Vec<Dividend>,
+    pub warnings: Vec<String>,
+    pub failed: BTreeSet<String>,
+    pub currencies: BTreeMap<String, String>,
+}
+
+/// Dated dividends and the listing currencies from the same chart responses.
+/// A refusal stops all remaining reads. Per-symbol failures are not treated as zero.
+pub(crate) fn fetch(
     client: &client::Client,
     trades: &[Value],
     since: Option<&str>,
-) -> Result<(Vec<Dividend>, Vec<String>, BTreeSet<String>)> {
+) -> Result<Fetched> {
     let ranges = symbol_ranges(trades, since)?;
-    let now_s =
-        i64::try_from(client::now_ms() / 1000).map_err(|_| "Clock value is out of range")?;
-    let period2 = now_s + 2 * 86_400;
-
+    let mut starts = BTreeMap::new();
+    for (symbol, start_ymd) in ranges {
+        // A split after any row decides how that row counts, also one older than `since`.
+        let first = trades
+            .iter()
+            .filter(|t| t["symbol"] == symbol.as_str())
+            .filter_map(|t| t["date"].as_str())
+            .filter(|date| crate::plan::day(date))
+            .min()
+            .unwrap_or(&start_ymd);
+        starts.insert(symbol, ymd_to_unix_utc(first)? - 86_400);
+    }
     let mut dividends = Vec::new();
     let mut warnings = Vec::new();
     let mut failed = BTreeSet::new();
-
-    for (symbol, start_ymd) in ranges {
-        let period1 = ymd_to_unix_utc(&start_ymd)? - 86_400;
-        let doc = match client.chart(&symbol, period1, period2) {
+    let mut currencies = BTreeMap::new();
+    let charts = client.public_batch(starts.keys().cloned().collect(), |symbol| {
+        client.history_chart_from(symbol, Some(starts[symbol]))
+    })?;
+    for (symbol, result) in charts {
+        let doc = match result.and_then(|d| {
+            if d.is_null() {
+                Err("GET answered HTTP 404: no such symbol".into())
+            } else {
+                Ok(d)
+            }
+        }) {
             Ok(d) => d,
             Err(e) => {
                 if e.ends_the_session() {
@@ -252,6 +356,9 @@ pub fn fetch(
                 continue;
             }
         };
+        if let Some(currency) = doc["chart"]["result"][0]["meta"]["currency"].as_str() {
+            currencies.insert(symbol.clone(), currency.to_owned());
+        }
         let events = match parse_chart_dividends(&doc) {
             Ok(e) => e,
             Err(e) => {
@@ -260,12 +367,52 @@ pub fn fetch(
                 continue;
             }
         };
+        let split = doc["chart"]["result"][0]["events"]["splits"]
+            .as_object()
+            .is_some_and(|splits| !splits.is_empty());
+        // The shared chart already contains the daily closes needed to tell a row's basis.
+        let holding = if split {
+            let holding = returns::Series::from_chart(&doc)
+                .map_err(crate::Error::from)
+                .and_then(|series| in_todays_shares(trades, &symbol, &series));
+            match holding {
+                Ok(holding) => Some(holding),
+                Err(e) => {
+                    if e.ends_the_session() {
+                        return Err(e);
+                    }
+                    warnings.push(format!(
+                        "could not count {symbol} shares across its split: {e}"
+                    ));
+                    failed.insert(symbol);
+                    continue;
+                }
+            }
+        } else {
+            None
+        };
+        // The earliest ex-date listed, to tell whether a split left out matters to this list.
+        let mut earliest = None;
         for (ex_date, per_share) in events {
             if since.is_some_and(|min| ex_date.as_str() < min) {
                 continue;
             }
-            let shares = shares_before(trades, &symbol, &ex_date)?;
+            let shares = match &holding {
+                // Thirds and the like must add back up to whole shares.
+                Some(holding) => shares_before(&holding.rows, &symbol, &ex_date)?
+                    .round_dp(6)
+                    .normalize(),
+                None => shares_before(trades, &symbol, &ex_date)?,
+            };
             if shares > Decimal::ZERO {
+                let day = chrono::NaiveDate::parse_from_str(&ex_date, "%Y%m%d").ok();
+                earliest = earliest.into_iter().chain(day).min();
+                let per_share = match (&holding, day) {
+                    (Some(holding), Some(day)) => {
+                        traded(&holding.restated, &symbol, day, per_share)
+                    }
+                    _ => per_share,
+                };
                 dividends.push(Dividend {
                     ex_date,
                     symbol: symbol.clone(),
@@ -275,10 +422,21 @@ pub fn fetch(
                 });
             }
         }
+        if let (Some(holding), Some(earliest)) = (&holding, earliest) {
+            let kept: Vec<_> = holding.restated.kept.clone();
+            if kept.iter().any(|(_, date, _)| earliest < *date) {
+                warnings.extend(returns::kept_note(&kept));
+            }
+        }
     }
 
     dividends.sort_by(|a, b| (&a.ex_date, &a.symbol).cmp(&(&b.ex_date, &b.symbol)));
-    Ok((dividends, warnings, failed))
+    Ok(Fetched {
+        rows: dividends,
+        warnings,
+        failed,
+        currencies,
+    })
 }
 
 #[cfg(test)]
@@ -379,6 +537,108 @@ mod tests {
             shares_before(&trades, "BITU", "20261221").unwrap(),
             dec("0")
         );
+    }
+
+    /// Closes as the chart gives them: 100 throughout, in today's shares.
+    fn split_series(splits: &[(&str, f64)]) -> returns::Series {
+        let day = |text: &str| chrono::NaiveDate::parse_from_str(text, "%Y%m%d").unwrap();
+        let mut date = day("20250101");
+        let mut series = returns::Series::default();
+        while date <= day("20251231") {
+            series.close.insert(date, 100.0);
+            date = date.succ_opt().unwrap();
+        }
+        series.splits = splits.iter().map(|(on, by)| (day(on), *by)).collect();
+        series
+    }
+
+    fn row(symbol: &str, kind: &str, date: &str, quantity: u32, price: u32) -> Value {
+        json!({"symbol": symbol, "type": kind, "date": date,
+            "quantity": quantity, "pricePerShare": price})
+    }
+
+    fn held(trades: &[Value], symbol: &str, series: &returns::Series, date: &str) -> Decimal {
+        let rows = in_todays_shares(trades, symbol, series).unwrap().rows;
+        shares_before(&rows, symbol, date).unwrap()
+    }
+
+    #[test]
+    fn open_rows_stay_and_closed_rows_are_counted_across_the_same_split() {
+        let series = split_series(&[("20250602", 2.0)]);
+        let trades = vec![
+            // Open at the split: Yahoo has already made 10 at 200 into 20 at 100.
+            row("FERN", "BUY", "20250102", 20, 100),
+            // Sold before the split: still as traded.
+            row("MOSS", "BUY", "20250102", 10, 200),
+            row("MOSS", "SELL", "20250401", 10, 200),
+        ];
+        assert_eq!(held(&trades, "FERN", &series, "20250303"), dec("20"));
+        assert_eq!(held(&trades, "FERN", &series, "20250901"), dec("20"));
+        assert_eq!(held(&trades, "MOSS", &series, "20250303"), dec("20"));
+        assert_eq!(held(&trades, "MOSS", &series, "20250901"), dec("0"));
+    }
+
+    #[test]
+    fn rows_restated_for_the_first_of_two_splits_only() {
+        let series = split_series(&[("20250602", 2.0), ("20251001", 3.0)]);
+        // Bought as 10 at 600, open at the first split, sold before the second.
+        let trades = vec![
+            row("FERN", "BUY", "20250102", 20, 300),
+            row("FERN", "SELL", "20250801", 20, 300),
+        ];
+        assert_eq!(held(&trades, "FERN", &series, "20250303"), dec("60"));
+        assert_eq!(held(&trades, "FERN", &series, "20250701"), dec("60"));
+        assert_eq!(held(&trades, "FERN", &series, "20251103"), dec("0"));
+    }
+
+    #[test]
+    fn a_reverse_split_by_thirds_adds_back_to_nothing() {
+        let series = split_series(&[("20250602", 1.0 / 3.0)]);
+        let mut trades = vec![row("FERN", "BUY", "20250102", 30, 33)];
+        trades.extend((0..3).map(|_| row("FERN", "SELL", "20250401", 10, 33)));
+        let rows = in_todays_shares(&trades, "FERN", &series).unwrap().rows;
+        let left = shares_before(&rows, "FERN", "20250901").unwrap();
+        assert_eq!(left.round_dp(6), dec("0"));
+    }
+
+    #[test]
+    fn a_row_from_before_a_split_without_a_price_is_refused() {
+        let series = split_series(&[("20250602", 2.0)]);
+        let mut unpriced = row("FERN", "BUY", "20250102", 10, 0);
+        unpriced["pricePerShare"] = Value::Null;
+        assert!(in_todays_shares(&[unpriced.clone()], "FERN", &series).is_err());
+        // After the last split it needs none.
+        unpriced["date"] = json!("20250701");
+        assert_eq!(held(&[unpriced], "FERN", &series, "20250901"), dec("10"));
+    }
+
+    /// Review case: a restated open row beside a 1.05 split showed 18.9 shares and 18.90.
+    #[test]
+    fn a_ratio_near_one_leaves_the_recorded_shares() {
+        let series = split_series(&[("20250602", 1.05)]);
+        let trades = vec![row("FERN", "BUY", "20250102", 18, 103)];
+        let holding = in_todays_shares(&trades, "FERN", &series).unwrap();
+        assert_eq!(
+            shares_before(&holding.rows, "FERN", "20250901").unwrap(),
+            dec("18")
+        );
+        assert_eq!(holding.restated.kept.len(), 1);
+    }
+
+    #[test]
+    fn a_spin_off_keeps_the_shares_and_the_dividend_paid_then() {
+        let series = split_series(&[("20250602", 1.253)]);
+        let trades = vec![json!({"symbol": "FERN", "type": "BUY", "date": "20250102",
+            "quantity": 100, "pricePerShare": 125.3})];
+        let holding = in_todays_shares(&trades, "FERN", &series).unwrap();
+        assert_eq!(
+            shares_before(&holding.rows, "FERN", "20250303").unwrap(),
+            dec("100")
+        );
+        let day = |m| chrono::NaiveDate::from_ymd_opt(2025, m, 3).unwrap();
+        let paid = |ex| traded(&holding.restated, "FERN", ex, dec("0.4"));
+        assert_eq!(paid(day(3)), dec("0.5012"));
+        assert_eq!(paid(day(9)), dec("0.4"));
     }
 
     #[test]

@@ -954,20 +954,29 @@ pub fn choose_portfolio(
         return Ok(id.to_owned());
     }
     let all = portfolios(session)?;
+    select_portfolio(&all, id, interactive, choose)
+}
+
+fn select_portfolio(
+    all: &[Portfolio],
+    id: Option<&str>,
+    interactive: bool,
+    choose: impl FnOnce(&[Portfolio]) -> Result<String>,
+) -> Result<String> {
     if let Some(number) = id
         && number.bytes().all(|b| b.is_ascii_digit())
         && all.iter().any(|p| p.name == number)
-        && find_portfolio(&all, number).is_none()
+        && find_portfolio(all, number).is_none()
     {
         return Err(format!("Portfolio {number} is ambiguous: a name also looks like a list number. Use yhfolio list and pass the exact portfolio ID.").into());
     }
-    if let Some(found) = id.and_then(|text| find_portfolio(&all, text)) {
+    if let Some(found) = id.and_then(|text| find_portfolio(all, text)) {
         return Ok(found.id.clone());
     }
-    match all.as_slice() {
+    match all {
         [] => Err("No portfolios found. Run yhfolio and choose Create portfolio.".into()),
         [only] if !interactive && id.is_none() => Ok(only.id.clone()),
-        _ if interactive => choose(&all),
+        _ if interactive => choose(all),
         _ => {
             let lines = all
                 .iter()
@@ -999,6 +1008,15 @@ pub fn target(session: &mut Session, id: Option<&str>, json: bool) -> Result<Str
         {
             return Ok(only.id.clone());
         }
+        Dialogue::new(std::io::stdin().lock(), std::io::stdout(), Lang::En).portfolio(choices)
+    })
+}
+
+pub(crate) fn target_from(choices: &[Portfolio], selector: &str, json: bool) -> Result<String> {
+    if selector.starts_with("p_") || selector.starts_with("mfap_") {
+        return Ok(selector.to_owned());
+    }
+    select_portfolio(choices, Some(selector), can_prompt(json), |choices| {
         Dialogue::new(std::io::stdin().lock(), std::io::stdout(), Lang::En).portfolio(choices)
     })
 }

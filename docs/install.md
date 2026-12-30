@@ -8,11 +8,11 @@
 
 Most Windows PCs use x64. Open **Settings → System → About → System type** and look for “x64-based processor”. Windows on ARM is untested.
 
-1. Expand **Assets** on the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest). Save `yhfolio-0.2.0-windows-x64.zip` and `SHA256SUMS.txt` in the same folder. Don't choose **Source code**.
+1. Expand **Assets** on the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest). Save `yhfolio-0.3.0-windows-x64.zip` and `SHA256SUMS.txt` in the same folder. Don't choose **Source code**.
 2. Open that folder in File Explorer. Click the address bar, type `powershell` and press Enter. Paste this line into the window that opens, then press Enter.
 
    ```powershell
-   $f = 'yhfolio-0.2.0-windows-x64.zip'; if ((Get-Content .\SHA256SUMS.txt) -contains "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f") { 'Match' } else { 'Mismatch' }
+   $f = 'yhfolio-0.3.0-windows-x64.zip'; if ((Get-Content .\SHA256SUMS.txt) -contains "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f") { 'Match' } else { 'Mismatch' }
    ```
 
 3. `Match` means the file matches the one on the release page. It doesn't prove the program is safe. **If you see `Mismatch` or an error, don't run it.**
@@ -22,11 +22,11 @@ Most Windows PCs use x64. Open **Settings → System → About → System type**
 
 ## Check and open the Mac download
 
-1. For Apple silicon or Intel, get `yhfolio-0.2.0-macos-universal.tar.gz` and `SHA256SUMS.txt` under **Assets** on the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest). If your browser extracts it automatically, keep the original archive too.
+1. For Apple silicon or Intel, get `yhfolio-0.3.0-macos-universal.tar.gz` and `SHA256SUMS.txt` under **Assets** on the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest). If your browser extracts it automatically, keep the original archive too.
 2. In Terminal, type `cd` and a space. Drag the folder containing both downloads from Finder into Terminal and press Return. Paste this line and press Return.
 
    ```sh
-   shasum -a 256 yhfolio-0.2.0-macos-universal.tar.gz
+   shasum -a 256 yhfolio-0.3.0-macos-universal.tar.gz
    ```
 
 3. Compare the first 64 characters with the start of the `macos-universal.tar.gz` line in `SHA256SUMS.txt`. **If they differ, don't run the program.**
@@ -63,7 +63,7 @@ From the extracted folder you can use `.\yhfolio.exe` in PowerShell or `./yhfoli
    yhfolio --version
    ```
 
-The version should read `yhfolio 0.2.0`. Windows does not need a separate Visual C++ runtime. On Linux the tests pass and the program starts; signing in has not been tried there. See [Build from source](commands.md#build-from-source).
+The version should read `yhfolio 0.3.0`. Windows does not need a separate Visual C++ runtime. On Linux the tests pass and the program starts; signing in has not been tried there. See [Build from source](commands.md#build-from-source).
 
 ## One-line install
 

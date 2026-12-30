@@ -514,11 +514,11 @@ impl Session {
     pub fn dividends(&mut self, id: &str) -> Result<Dividends> {
         self.raw_portfolio(id)?;
         let trades = self.raw_transactions(id)?;
-        let (dividends, warnings, _) = dividends::fetch(&self.client, &trades, None)?;
+        let fetched = dividends::fetch(&self.client, &trades, None)?;
         Ok(Dividends {
-            total_gross: dividends.iter().map(|d| d.gross).sum(),
-            dividends,
-            warnings,
+            total_gross: fetched.rows.iter().map(|d| d.gross).sum(),
+            dividends: fetched.rows,
+            warnings: fetched.warnings,
         })
     }
 
@@ -577,7 +577,7 @@ impl Session {
             .map(|u| u.ex_date.as_str())
             .min()
             .map_or(tax_since.as_str(), |u| u.min(&tax_since));
-        let (divs, warnings, failed) = dividends::fetch(&self.client, &trades, Some(min_since))?;
+        let fetched = dividends::fetch(&self.client, &trades, Some(min_since))?;
         let today = dividends::unix_to_ymd_utc((client::now_ms() / 1000) as i64);
         let report = plan::check_portfolio(
             &self.config.notes,
@@ -585,19 +585,19 @@ impl Session {
             broker,
             &trades,
             &cash_before,
-            &divs,
+            &fetched.rows,
             tax_rate,
             &tax_since,
             &currency,
             &today,
-            &failed,
+            &fetched.failed,
         )?;
         Ok(self.plan(Check {
             portfolio: Portfolio::new(found),
             tax_rate,
             tax_since,
             report,
-            warnings,
+            warnings: fetched.warnings,
         }))
     }
 
@@ -650,18 +650,22 @@ impl Session {
         if dates.is_empty() {
             return Ok(Vec::new());
         }
-        let (divs, mut warnings, _) = dividends::fetch(&self.client, trades, None)?;
-        // The dividend lookup above caches listing units. Yahoo uses historical FX rates
-        // that we don't have, so an incomplete or mixed series cannot prove an overdraft.
+        let dividends::Fetched {
+            rows: divs,
+            mut warnings,
+            currencies,
+            ..
+        } = dividends::fetch(&self.client, trades, None)?;
+        // Use listing units from the same chart read. An incomplete or mixed series
+        // cannot prove an overdraft, since Yahoo converts trades at historical rates.
         let currency = portfolio["cashCurrency"]
             .as_str()
             .or_else(|| portfolio["baseCurrency"].as_str());
-        let charts = self.client.chart_cache();
         if currency.is_none()
             || cash.iter().any(|c| c["currency"].as_str() != currency)
             || trades.iter().any(|t| {
                 let symbol = t["symbol"].as_str().unwrap_or("");
-                charts[symbol]["doc"]["chart"]["result"][0]["meta"]["currency"].as_str() != currency
+                currencies.get(symbol).map(String::as_str) != currency
             })
         {
             warnings.push("Skipped the daily cash check: currencies differ or are unknown. Yahoo converts trades for automatic cash balances.".to_owned());
