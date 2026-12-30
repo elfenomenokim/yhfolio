@@ -49,13 +49,13 @@ Without `--allow-save` the AI can only read and preview. You sign in yourself in
 
 ### 1. Open the program
 
-On the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest), click **Assets** if the list is collapsed. Download `yhfolio-0.3.0-windows-x64.zip`. Most Windows PCs use x64. Skip the **Source code** links. [Check the download or understand a security prompt](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md)
+On the [release page](https://github.com/elfenomenokim/yhfolio/releases/latest), click **Assets** if the list is collapsed. Download `yhfolio-0.3.1-windows-x64.zip`. Most Windows PCs use x64. Skip the **Source code** links. [Check the download or understand a security prompt](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md)
 
 Right-click the ZIP and choose **Extract All**. In the extracted folder, double-click `yhfolio.exe`. If you see just `yhfolio`, look for the file with type **Application**. At each question, type your answer and press Enter.
 
 **On a Mac, only these two steps differ:**
 
-1. Get `yhfolio-0.3.0-macos-universal.tar.gz` from the same page. [Check the file](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md#check-and-open-the-mac-download) and unpack it.
+1. Get `yhfolio-0.3.1-macos-universal.tar.gz` from the same page. [Check the file](https://github.com/elfenomenokim/yhfolio/blob/main/docs/install.md#check-and-open-the-mac-download) and unpack it.
 2. In Terminal, type `cd` and a space. Drag in the extracted folder, press Return, type `./yhfolio` and press Return.
 
 ### 2. Sign in to Yahoo

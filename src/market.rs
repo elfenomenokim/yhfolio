@@ -387,7 +387,9 @@ impl Market<'_> {
         if let Some(rate) = self.fx.get(&pair) {
             return Ok(rate.rate * scale / target_scale);
         }
-        let mut quote = None;
+        let mut quote: Option<FxRate> = None;
+        // Yahoo rounds a small rate to four decimals: 0.0008 for a won worth 0.00075 dollars.
+        // The opposite pair (1331.97) keeps its digits, so it wins when the direct one is below 1.
         for (symbol, invert) in [
             (crate::returns::rate_symbol(from, to), false),
             (crate::returns::rate_symbol(to, from), true),
@@ -403,7 +405,9 @@ impl Market<'_> {
                     yahoo_symbol: symbol,
                     at: at.to_rfc3339_opts(SecondsFormat::Secs, true),
                 });
-                break;
+                if invert || price >= 1.0 {
+                    break;
+                }
             }
         }
         let quote = quote

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 (2026-12-30)
+
+### Fixed
+
+- `risk` and `rebalance` converted won, yen and other small units into dollars with a rate Yahoo rounds to four decimals (0.0008 instead of 0.00075), so Korean holdings and cash in a dollar report could be off by up to about 7%. The exact opposite pair is used now. `returns` and `tax` were not affected.
+
 ## 0.3.0 (2026-12-30)
 
 ### Added

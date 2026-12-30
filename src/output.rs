@@ -345,8 +345,14 @@ fn quote_time(at: &str, lang: Lang) -> String {
 
 fn show_fx(rates: &[yhfolio::FxRate], lang: Lang) {
     for rate in rates {
-        let number = format!("{:.8}", rate.rate);
-        let amount = if rate.from == "KRW" || rate.to == "KRW" {
+        // A small rate reads better the other way round: 1 USD = 1331.97 KRW.
+        let (from, to, value) = if rate.rate < 0.1 {
+            (&rate.to, &rate.from, 1.0 / rate.rate)
+        } else {
+            (&rate.from, &rate.to, rate.rate)
+        };
+        let number = format!("{value:.4}");
+        let amount = if from == "KRW" || to == "KRW" {
             trim_fraction(&number)
         } else {
             &number
@@ -354,9 +360,9 @@ fn show_fx(rates: &[yhfolio::FxRate], lang: Lang) {
         let label = lang.text("Yahoo FX", "야후 환율");
         println!(
             "{label}: 1 {} = {} {} ({}, {})",
-            rate.from,
+            from,
             amount,
-            rate.to,
+            to,
             rate.yahoo_symbol,
             quote_time(&rate.at, lang)
         );

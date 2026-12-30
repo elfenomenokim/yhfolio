@@ -49,13 +49,13 @@ AI가 화면에서 읽은 거래를 yhfolio로 미리 보여 줍니다. 야후�
 
 ### 1. 파일 열기
 
-[다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래에서 **Assets**가 접혀 있으면 눌러 펼치세요. 대부분의 윈도우 PC는 x64입니다. **Source code**가 아니라 `yhfolio-0.3.0-windows-x64.zip`을 받으세요. [파일 확인 방법과 보안 경고 안내](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md)
+[다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래에서 **Assets**가 접혀 있으면 눌러 펼치세요. 대부분의 윈도우 PC는 x64입니다. **Source code**가 아니라 `yhfolio-0.3.1-windows-x64.zip`을 받으세요. [파일 확인 방법과 보안 경고 안내](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md)
 
 ZIP 파일을 오른쪽 클릭해 **모두 압축 풀기**를 누르세요. 풀린 폴더 안에서 `yhfolio.exe`를 더블 클릭하세요. 이름이 `yhfolio`로만 보이면 유형이 **응용 프로그램**인 파일을 여세요. 질문이 나오면 답을 입력하고 Enter를 누르세요.
 
 **맥이라면 이 두 줄만 다릅니다.**
 
-1. 같은 페이지에서 `yhfolio-0.3.0-macos-universal.tar.gz`를 받아 [확인](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md#맥에서-파일-확인하고-열기)한 뒤 압축을 푸세요.
+1. 같은 페이지에서 `yhfolio-0.3.1-macos-universal.tar.gz`를 받아 [확인](https://github.com/elfenomenokim/yhfolio/blob/main/docs/ko/install.md#맥에서-파일-확인하고-열기)한 뒤 압축을 푸세요.
 2. 터미널에 `cd`와 공백을 입력하고 풀린 폴더를 끌어다 놓은 뒤 Enter를 누르세요. `./yhfolio`를 입력하고 Enter를 누르세요.
 
 ### 2. 야후에 로그인하기

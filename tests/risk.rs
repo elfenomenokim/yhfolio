@@ -162,6 +162,28 @@ fn beta_follows_settings_underlying_weekly_blend_proxy_then_unknown() {
 }
 
 #[test]
+fn a_rounded_small_rate_gives_way_to_the_exact_opposite_pair() {
+    let home = Home::with_sample();
+    let mut data = plain();
+    data.portfolios = vec![portfolio(
+        "p_41",
+        "USD",
+        0.0,
+        &[("FERN", 2.0), ("123456.KS", 3.0)],
+    )];
+    data.charts.extend([
+        ("123456.KS".into(), chart("123456.KS", 40_000.0, 1.6, 1900)),
+        ("^KS11".into(), chart("^KS11", 2000.0, 1.0, 1900)),
+        ("KRWUSD=X".into(), chart("KRWUSD=X", 0.0008, 0.0, 10)),
+        ("KRW=X".into(), chart("KRW=X", 1332.0, 0.0, 10)),
+    ]);
+    let stub = Stub::market_data(data);
+    let doc = risk(&home, &stub, &[]);
+    close(&doc["fx"][0]["rate"], 1.0 / 1332.0, 1e-12);
+    assert_eq!(doc["fx"][0]["yahoo_symbol"], "KRW=X");
+}
+
+#[test]
 fn korean_majority_fx_margin_capital_and_all() {
     let home = Home::with_sample();
     let mut data = plain();

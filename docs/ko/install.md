@@ -8,11 +8,11 @@
 
 대부분의 윈도우 PC는 x64입니다. **설정 → 시스템 → 정보 → 시스템 종류**에 ‘x64 기반 프로세서’가 있는지 확인하세요. ARM 기반 PC는 확인하지 않았습니다.
 
-1. [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래 **Assets**를 펼치세요. `yhfolio-0.3.0-windows-x64.zip`과 `SHA256SUMS.txt`를 같은 폴더에 받으세요. **Source code**는 실행 파일이 아닙니다.
+1. [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest) 아래 **Assets**를 펼치세요. `yhfolio-0.3.1-windows-x64.zip`과 `SHA256SUMS.txt`를 같은 폴더에 받으세요. **Source code**는 실행 파일이 아닙니다.
 2. 파일 탐색기에서 두 파일이 있는 폴더를 여세요. 위쪽 주소 표시줄을 클릭하고 `powershell`을 입력한 뒤 Enter를 누르세요. 열린 창에 아래 한 줄을 붙여 넣고 Enter를 누르세요.
 
    ```powershell
-   $f = 'yhfolio-0.3.0-windows-x64.zip'; if ((Get-Content .\SHA256SUMS.txt) -contains "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f") { '같음' } else { '다름' }
+   $f = 'yhfolio-0.3.1-windows-x64.zip'; if ((Get-Content .\SHA256SUMS.txt) -contains "$((Get-FileHash $f -Algorithm SHA256).Hash)  $f") { '같음' } else { '다름' }
    ```
 
 3. `같음`은 받은 파일이 다운로드 페이지에 올라온 파일과 일치한다는 뜻입니다. 안전을 보장하지는 않습니다. **`다름`이나 오류가 나오면 실행하지 마세요.**
@@ -22,11 +22,11 @@
 
 ## 맥에서 파일 확인하고 열기
 
-1. 애플 실리콘과 인텔 모두 [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest)의 **Assets**에서 `yhfolio-0.3.0-macos-universal.tar.gz`와 `SHA256SUMS.txt`를 받으세요. 자동으로 압축이 풀리면 원본 압축 파일도 보관하세요.
+1. 애플 실리콘과 인텔 모두 [다운로드 페이지](https://github.com/elfenomenokim/yhfolio/releases/latest)의 **Assets**에서 `yhfolio-0.3.1-macos-universal.tar.gz`와 `SHA256SUMS.txt`를 받으세요. 자동으로 압축이 풀리면 원본 압축 파일도 보관하세요.
 2. 터미널에 `cd`와 공백을 입력하고 두 파일이 있는 폴더를 Finder에서 끌어다 놓은 뒤 Enter를 누르세요. 아래 한 줄을 붙여 넣고 Enter를 누르세요.
 
    ```sh
-   shasum -a 256 yhfolio-0.3.0-macos-universal.tar.gz
+   shasum -a 256 yhfolio-0.3.1-macos-universal.tar.gz
    ```
 
 3. 앞쪽 64자가 `SHA256SUMS.txt`의 `macos-universal.tar.gz` 줄 앞에 적힌 값과 같은지 확인하세요. **다르면 실행하지 마세요.**
@@ -63,7 +63,7 @@ yhfolio와 전용 로그인 창을 닫은 뒤 아래 폴더에서 **`yhfolio` �
    yhfolio --version
    ```
 
-`yhfolio 0.3.0`이 나오면 됩니다. 윈도우에서는 Visual C++ 런타임을 따로 설치할 필요가 없습니다. 리눅스에서는 시험을 통과하고 실행도 되지만 로그인은 아직 확인하지 않았습니다. [소스 빌드 방법](commands.md#소스에서-빌드하기)
+`yhfolio 0.3.1`이 나오면 됩니다. 윈도우에서는 Visual C++ 런타임을 따로 설치할 필요가 없습니다. 리눅스에서는 시험을 통과하고 실행도 되지만 로그인은 아직 확인하지 않았습니다. [소스 빌드 방법](commands.md#소스에서-빌드하기)
 
 ## 한 줄 설치
 
